@@ -399,20 +399,16 @@
     <WindowState>Normal</WindowState>
   </DialogSettings>
   <DialogSettings>
-    <Visible>true</Visible>
+    <Visible>false</Visible>
     <Location>
-      <X>931</X>
-      <Y>100</Y>
+      <X>0</X>
+      <Y>0</Y>
     </Location>
     <Size>
-      <Width>415</Width>
-      <Height>279</Height>
+      <Width>0</Width>
+      <Height>0</Height>
     </Size>
     <WindowState>Normal</WindowState>
-    <VisualizerTypeName>Bonsai.Vision.Design.IplImageVisualizer</VisualizerTypeName>
-    <VisualizerSettings>
-      <IplImageVisualizer />
-    </VisualizerSettings>
   </DialogSettings>
   <DialogSettings>
     <Visible>false</Visible>
@@ -549,8 +545,8 @@
   <DialogSettings>
     <Visible>true</Visible>
     <Location>
-      <X>930</X>
-      <Y>374</Y>
+      <X>546</X>
+      <Y>113</Y>
     </Location>
     <Size>
       <Width>416</Width>
@@ -652,10 +648,10 @@
     <WindowState>Normal</WindowState>
   </DialogSettings>
   <DialogSettings>
-    <Visible>false</Visible>
+    <Visible>true</Visible>
     <Location>
-      <X>26</X>
-      <Y>26</Y>
+      <X>547</X>
+      <Y>409</Y>
     </Location>
     <Size>
       <Width>416</Width>
@@ -757,10 +753,10 @@
     <WindowState>Normal</WindowState>
   </DialogSettings>
   <DialogSettings>
-    <Visible>false</Visible>
+    <Visible>true</Visible>
     <Location>
-      <X>52</X>
-      <Y>52</Y>
+      <X>122</X>
+      <Y>102</Y>
     </Location>
     <Size>
       <Width>416</Width>
@@ -862,10 +858,10 @@
     <WindowState>Normal</WindowState>
   </DialogSettings>
   <DialogSettings>
-    <Visible>false</Visible>
+    <Visible>true</Visible>
     <Location>
-      <X>78</X>
-      <Y>78</Y>
+      <X>129</X>
+      <Y>407</Y>
     </Location>
     <Size>
       <Width>416</Width>
@@ -967,10 +963,10 @@
     <WindowState>Normal</WindowState>
   </DialogSettings>
   <DialogSettings>
-    <Visible>false</Visible>
+    <Visible>true</Visible>
     <Location>
-      <X>104</X>
-      <Y>104</Y>
+      <X>103</X>
+      <Y>701</Y>
     </Location>
     <Size>
       <Width>416</Width>
