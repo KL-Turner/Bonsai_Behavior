@@ -5,7 +5,7 @@
                  xmlns:rx="clr-namespace:Bonsai.Reactive;assembly=Bonsai.Core"
                  xmlns:num="clr-namespace:Bonsai.Numerics;assembly=Bonsai.Numerics"
                  xmlns:p1="clr-namespace:Bonsai.Numerics.Distributions;assembly=Bonsai.Numerics"
-                 xmlns:vid="clr-namespace:Bonsai.Video;assembly=Bonsai.Video"
+                 xmlns:pgr="clr-namespace:Bonsai.PointGrey;assembly=Bonsai.PointGrey"
                  xmlns:cv="clr-namespace:Bonsai.Vision;assembly=Bonsai.Vision"
                  xmlns:io="clr-namespace:Bonsai.IO;assembly=Bonsai.System"
                  xmlns:viz="clr-namespace:Bonsai.Design.Visualizers;assembly=Bonsai.Design.Visualizers"
@@ -460,7 +460,7 @@
       </Expression>
       <Expression xsi:type="Combinator">
         <Combinator xsi:type="rx:Delay">
-          <rx:DueTime>PT11.8933109S</rx:DueTime>
+          <rx:DueTime>PT6.9518127S</rx:DueTime>
         </Combinator>
       </Expression>
       <Expression xsi:type="Combinator">
@@ -477,10 +477,15 @@
         <Text><![CDATA[]]></Text>
       </Expression>
       <Expression xsi:type="Combinator">
-        <Combinator xsi:type="vid:VideoCaptureDevice">
-          <vid:Index>0</vid:Index>
-          <vid:CaptureProperties />
+        <Combinator xsi:type="pgr:FlyCapture">
+          <pgr:Index>0</pgr:Index>
+          <pgr:ColorProcessing>NoColorProcessing</pgr:ColorProcessing>
+          <pgr:NumBuffers>10</pgr:NumBuffers>
+          <pgr:GrabMode>BufferFrames</pgr:GrabMode>
         </Combinator>
+      </Expression>
+      <Expression xsi:type="MemberSelector">
+        <Selector>Image</Selector>
       </Expression>
       <Expression xsi:type="SubscribeSubject">
         <Name>Recording Duration</Name>
@@ -497,8 +502,8 @@
           <cv:FourCC>FMP4</cv:FourCC>
           <cv:FrameRate>30</cv:FrameRate>
           <cv:FrameSize>
-            <cv:Width>640</cv:Width>
-            <cv:Height>480</cv:Height>
+            <cv:Width>1280</cv:Width>
+            <cv:Height>1024</cv:Height>
           </cv:FrameSize>
           <cv:ResizeInterpolation>NearestNeighbor</cv:ResizeInterpolation>
         </Combinator>
@@ -779,51 +784,52 @@
       <Edge From="33" To="35" Label="Source1" />
       <Edge From="34" To="35" Label="Source2" />
       <Edge From="36" To="37" Label="Source1" />
-      <Edge From="37" To="39" Label="Source1" />
-      <Edge From="38" To="39" Label="Source2" />
-      <Edge From="39" To="40" Label="Source1" />
-      <Edge From="41" To="42" Label="Source1" />
+      <Edge From="37" To="38" Label="Source1" />
+      <Edge From="38" To="40" Label="Source1" />
+      <Edge From="39" To="40" Label="Source2" />
+      <Edge From="40" To="41" Label="Source1" />
       <Edge From="42" To="43" Label="Source1" />
-      <Edge From="43" To="45" Label="Source1" />
-      <Edge From="44" To="45" Label="Source2" />
-      <Edge From="45" To="46" Label="Source1" />
-      <Edge From="45" To="48" Label="Source1" />
+      <Edge From="43" To="44" Label="Source1" />
+      <Edge From="44" To="46" Label="Source1" />
+      <Edge From="45" To="46" Label="Source2" />
       <Edge From="46" To="47" Label="Source1" />
-      <Edge From="49" To="50" Label="Source1" />
+      <Edge From="46" To="49" Label="Source1" />
+      <Edge From="47" To="48" Label="Source1" />
       <Edge From="50" To="51" Label="Source1" />
-      <Edge From="51" To="53" Label="Source1" />
-      <Edge From="52" To="53" Label="Source2" />
-      <Edge From="53" To="54" Label="Source1" />
-      <Edge From="53" To="56" Label="Source1" />
+      <Edge From="51" To="52" Label="Source1" />
+      <Edge From="52" To="54" Label="Source1" />
+      <Edge From="53" To="54" Label="Source2" />
       <Edge From="54" To="55" Label="Source1" />
-      <Edge From="57" To="58" Label="Source1" />
+      <Edge From="54" To="57" Label="Source1" />
+      <Edge From="55" To="56" Label="Source1" />
       <Edge From="58" To="59" Label="Source1" />
-      <Edge From="59" To="61" Label="Source1" />
-      <Edge From="60" To="61" Label="Source2" />
-      <Edge From="61" To="62" Label="Source1" />
-      <Edge From="61" To="64" Label="Source1" />
+      <Edge From="59" To="60" Label="Source1" />
+      <Edge From="60" To="62" Label="Source1" />
+      <Edge From="61" To="62" Label="Source2" />
       <Edge From="62" To="63" Label="Source1" />
-      <Edge From="65" To="66" Label="Source1" />
+      <Edge From="62" To="65" Label="Source1" />
+      <Edge From="63" To="64" Label="Source1" />
       <Edge From="66" To="67" Label="Source1" />
-      <Edge From="67" To="69" Label="Source1" />
-      <Edge From="68" To="69" Label="Source2" />
-      <Edge From="69" To="70" Label="Source1" />
-      <Edge From="69" To="72" Label="Source1" />
+      <Edge From="67" To="68" Label="Source1" />
+      <Edge From="68" To="70" Label="Source1" />
+      <Edge From="69" To="70" Label="Source2" />
       <Edge From="70" To="71" Label="Source1" />
-      <Edge From="73" To="74" Label="Source1" />
+      <Edge From="70" To="73" Label="Source1" />
+      <Edge From="71" To="72" Label="Source1" />
       <Edge From="74" To="75" Label="Source1" />
-      <Edge From="75" To="77" Label="Source1" />
-      <Edge From="76" To="77" Label="Source2" />
-      <Edge From="77" To="78" Label="Source1" />
-      <Edge From="77" To="80" Label="Source1" />
+      <Edge From="75" To="76" Label="Source1" />
+      <Edge From="76" To="78" Label="Source1" />
+      <Edge From="77" To="78" Label="Source2" />
       <Edge From="78" To="79" Label="Source1" />
-      <Edge From="81" To="82" Label="Source1" />
+      <Edge From="78" To="81" Label="Source1" />
+      <Edge From="79" To="80" Label="Source1" />
       <Edge From="82" To="83" Label="Source1" />
-      <Edge From="83" To="85" Label="Source1" />
-      <Edge From="84" To="85" Label="Source2" />
-      <Edge From="85" To="86" Label="Source1" />
-      <Edge From="85" To="88" Label="Source1" />
+      <Edge From="83" To="84" Label="Source1" />
+      <Edge From="84" To="86" Label="Source1" />
+      <Edge From="85" To="86" Label="Source2" />
       <Edge From="86" To="87" Label="Source1" />
+      <Edge From="86" To="89" Label="Source1" />
+      <Edge From="87" To="88" Label="Source1" />
     </Edges>
   </Workflow>
 </WorkflowBuilder>
