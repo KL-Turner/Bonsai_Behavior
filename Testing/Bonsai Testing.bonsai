@@ -72,6 +72,7 @@
       </Expression>
       <Expression xsi:type="Combinator">
         <Combinator xsi:type="ard:DigitalInput">
+          <ard:PortName>Teensy 4.1</ard:PortName>
           <ard:Pin>0</ard:Pin>
         </Combinator>
       </Expression>

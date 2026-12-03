@@ -70,6 +70,7 @@
       </Expression>
       <Expression xsi:type="Combinator">
         <Combinator xsi:type="ard:DigitalInput">
+          <ard:PortName>Teensy 4.1</ard:PortName>
           <ard:Pin>12</ard:Pin>
         </Combinator>
       </Expression>
@@ -663,7 +664,7 @@
         <viz:Max>1200</viz:Max>
       </Expression>
       <Expression xsi:type="Annotation">
-        <Name>Faliure Solenoid</Name>
+        <Name>Failure Solenoid</Name>
         <Text><![CDATA[]]></Text>
       </Expression>
       <Expression xsi:type="Combinator">

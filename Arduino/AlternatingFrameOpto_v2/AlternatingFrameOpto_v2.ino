@@ -9,7 +9,7 @@
 //           (imaging) frames. Needs a frame clock (real 2P or internal gen).
 //   false = BYPASS -- a startPin pulse runs a continuous carrier train for optoDurationSec (no
 //           frame clock needed).
-const bool useAlternatingFrames = true;
+const bool useAlternatingFrames = false;
 
 // PMT shutter control: useAlternatingShutter
 //   true  = OPEN the shutter on non-stim (imaging) frames and re-close before each stim frame, so you
@@ -34,7 +34,7 @@ const float internalFrameRateHz = 5.0;       // FRAME_SIMULATED frame rate (Hz);
 // parameterization). Duty cycle = optoPulseWidthMs * optoFreqHz (10% at 20 Hz / 5 ms). Keeping the pulse
 // WIDTH fixed when you change the frequency is the physiologically correct behavior -- short pulses evoke
 // clean single spikes; long (e.g. 50% duty) pulses risk depolarization block / ChR2 desensitization.
-const int optoDurationSec        = 2;      // stimulation duration (s)
+const int optoDurationSec        = 1;      // stimulation duration (s)
 constexpr float optoFreqHz       = 20.0f;  // opto carrier frequency (Hz)
 constexpr float optoPulseWidthMs = 5.0f;   // opto pulse width (ms); must be shorter than one period
 // =========================================================================================================
@@ -48,13 +48,6 @@ const int startPin       = 35;  // Start-stimulation trigger (brief "go" pulse) 
 const int optoPin        = 36;  // Optogenetic LED pulses out
 const int shutterPin     = 37;  // PMT shutter TTL (Bruker "Uncaging" BNC). Empirical: HIGH = CLOSED, LOW = OPEN.
 
-<<<<<<< HEAD
-// Adjustable parameters
-const int durationSec = 1;                   // Duration (in seconds) of the stimulation
-const unsigned long shutterLeadMs = 100;     // PMT shutter closes this long BEFORE the stim (whole-stim wrap)
-const unsigned long shutterLagMs  = 100;     // PMT shutter opens this long AFTER the stim (whole-stim wrap)
-const unsigned long shutterActuationMs = 50; // Measured PMT shutter open/close time (per-frame alternation)
-=======
 // ---- Derived constants (computed from the parameters above; not meant to be edited) ---------------------
 static_assert(optoPulseWidthMs * optoFreqHz < 1000.0f, "opto pulse width must be < one period (duty < 100%)");
 constexpr unsigned long optoPeriodUs = (unsigned long)(1000000.0f / optoFreqHz + 0.5f);    // opto carrier period (us)
@@ -68,7 +61,6 @@ const int frameInputPin = (frameSource == FRAME_1P) ? onePhotonFramePin : twoPho
 const unsigned long shutterLeadMs = 100;        // PMT shutter closes this long BEFORE the stim (whole-stim wrap)
 const unsigned long shutterLagMs  = 100;        // PMT shutter opens this long AFTER the stim (whole-stim wrap)
 const unsigned long shutterActuationMs = 50;    // Measured PMT shutter open/close time (per-frame alternation)
->>>>>>> 98ff2ef53c04b2d14e94f9ad4b9536fc2e5624f9
 const unsigned long shutterSettleMarginMs = 25; // Extra guard-band before arming opto in per-frame mode
 const unsigned long minImagingWindowMs = 30;    // per-frame mode used only if the open window would exceed this
 // Whole-stim opto arms after the lead pad, so the lead must cover the shutter's close time or opto could
@@ -79,38 +71,6 @@ static_assert(shutterLeadMs >= shutterActuationMs, "shutterLeadMs must be >= shu
 // Hardware timer for the internal (simulated) frame clock (used only when frameSource == FRAME_SIMULATED).
 IntervalTimer frameGenTimer;
 
-<<<<<<< HEAD
-// ---- Mode switches --------------------------------------------------------------------------------
-// Stimulus pattern:
-//   useAlternatingFrames true  = frame-locked ALTERNATING pattern -- opto fires on odd frames only, off
-//                               on even frames (needs a frame clock: real 2P or internal gen).
-//                        false = BYPASS -- a startPin pulse runs a simple continuous 5/45 ms train for
-//                               durationSec (no frame clock needed).
-const bool useAlternatingFrames = false;
-
-// PMT shutter control:
-//   useShutter       false = never CLOSE the shutter (pin 37 stays LOW/open); the stim runs with NO PMT
-//                    protection (training / no imaging). true = the shutter is driven as below.
-//   alternateShutter (only when useShutter) false = keep the shutter CLOSED for the whole stim; true =
-//                    OPEN the shutter on non-stim frames to image between stim frames, re-closing before
-//                    each stim frame. Auto-falls back to closed-whole-stim (Serial warning) when frames
-//                    are too fast, i.e. requires framePeriod >= 2*shutterActuationMs + minImagingWindowMs.
-const bool useShutter       = true;
-const bool alternateShutter = false;
-
-// Frame source:
-//   useInternalFrameGen false = use the external 2P frame sync on framePeriodPin (pin 31).
-//                       true  = the Teensy generates the frame clock INTERNALLY in software at
-//                               internalFrameRateHz (nothing wired to pin 31) -- for training mice on a
-//                               Prairie-View-like flashing pattern with no microscope. Internal frames
-//                               feed the exact same stim + shutter pipeline, so every mode above applies.
-const bool useInternalFrameGen = false;
-const float internalFrameRateHz = 5.0;       // internal frame-gen rate (Hz); Prairie-View-like training default
-const unsigned long internalFramePeriodUs = (unsigned long)(1000000.0 / internalFrameRateHz + 0.5);
-
-// ---- State ----------------------------------------------------------------------------------------
-=======
->>>>>>> 98ff2ef53c04b2d14e94f9ad4b9536fc2e5624f9
 // Frame timing (shared with the frame ISR / internal timer)
 volatile unsigned long frameCounter = 0;
 volatile unsigned long framePeriod = 0;          // most recent frame period (us)

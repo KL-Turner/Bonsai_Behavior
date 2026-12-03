@@ -1,8 +1,5 @@
-<<<<<<< HEAD
-SWGBE - <0,0,25,4048,25,10,0>
-=======
 SWGBE - Safe default - <0,0,25,2048,25,10,0>
->>>>>>> 54e214db6da43ad01596175038503bbca8319c43
+SWGBE - Near-max amplitude (other side of the unresolved merge; confirm before use) - <0,0,25,4048,25,10,0>
 
 <channel(0-3),
 waveform(0 = whale, 1 = square, 2 = ramp up, 3 = ramp down, 4 = pyramid),

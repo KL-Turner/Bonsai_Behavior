@@ -1,5 +1,5 @@
 #ifndef _waveTable_h_
-#define _WaveTable_h_
+#define _waveTable_h_
 
 #define SamplesNum 100
 

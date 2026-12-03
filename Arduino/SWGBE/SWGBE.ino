@@ -1,4 +1,4 @@
-#include "WaveTable.h"
+#include "waveTable.h"
 #include <Adafruit_MCP4728.h>
 #include <Wire.h>
 #include <Bounce.h>
@@ -154,13 +154,15 @@ void waveWrite(){
       }      
     }
   }
-  // check if all stimuli are done
+  // check if all stimuli are done (fire stays true while ANY channel is still running)
+  bool anyOn = false;
   for (int i = 0; i < 4; i++){
     if (stimOn[i]){
+      anyOn = true;
       break;
     }
-    fire = false; 
   }
+  fire = anyOn;
 }
 
 void recvWithStartEndMarkers() {
@@ -203,6 +205,10 @@ void parseData() {      // split the data into its parts
     char * ptr;
 
     ptr = strtok(receivedChars,",");
+    if (ptr == NULL){ // empty message "<>": nothing to parse
+      newData = false;
+      return;
+    }
     waveParams[cntr] = atoi(ptr);
     cntr++;
 
@@ -217,7 +223,7 @@ void parseData() {      // split the data into its parts
     // select channel
     chanSelect = waveParams[0];
 
-    if (chanSelect>3){
+    if ((chanSelect < 0) || (chanSelect > 3)){
       Serial.println("Bad channel selection, setting channel 0 to the requested values");
       chanSelect = 0;
     }
@@ -228,12 +234,12 @@ void parseData() {      // split the data into its parts
     waveDur[chanSelect] = (int) round((waveParams[2]/1000.0) * Fs);
 
     if ((waveType[chanSelect] == 0) & (waveDur[chanSelect] < SamplesNum)){
-      Serial.println("The requested duration is too short for the whalestim, setting to minimum of 10 ms");
+      Serial.println("The requested duration is too short for the whalestim, setting to the minimum (SamplesNum samples = 20 ms at 5 kHz)");
       waveDur[chanSelect] = SamplesNum;
     }
 
     // set amplitude
-    waveAmp[chanSelect] = waveParams[3];
+    waveAmp[chanSelect] = constrain(waveParams[3], 0, waveMax); // 12-bit DAC: keep within 0-4095
     // set interpulse interval
     waveIPI[chanSelect] = (int) round((waveParams[4]/1000.0) * Fs);
     // set number of pulses
