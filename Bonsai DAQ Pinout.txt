@@ -30,6 +30,41 @@ Teensy 4.1 A
 22 ANALOG INPUT (A8) - CAPACITIVE SENSOR A - DIRECT CONNECTION
 23 ANALOG INPUT (A9) - CAPACITIVE SENSOR B - DIRECT CONNECTION
 
+BONSAI WORKFLOW DEFAULTS (Teensy 4.1 A)
+
+The four workflows (Pavlovian, Instrumental, Vibrissae Stim, Optogenetics) are saved with the
+PRAIRIE VIEW (2P) pins. To run on another rig, change these two pins in the workflow:
+
+RIG            SYNC OUTPUT (Sync Recording, both DigitalOutput nodes)   FRAME COUNTER (AnalogInput)
+PRAIRIE VIEW   10                                                       A1   <- default in all workflows
+ANDOR (1P)     9                                                        A2
+REVOLT         10                                                       A2
+
+All other pins are the same on every rig: lick input 12, cue/piezo trigger 33, opto trigger 35,
+reward solenoid 26, failure solenoid 25, opto LED A0, solenoid A A3, solenoid B A4,
+rotary encoder A5, piezo trigger A6, capacitive sensor A8.
+The former ReVolt workflow did not record the rotary encoder (A5).
+
+TRIAL TIMING (ITI = onset to onset: cue to cue, stim to stim, opto pulse to opto pulse)
+
+WORKFLOW         FIXED TIME PER TRIAL   RANDOM DRAW (s)    ONSET-TO-ONSET ITI
+PAVLOVIAN        6.25 s                 U(6.25, 11.25)     12.5-17.5 s, mean 15
+INSTRUMENTAL     6.75 s                 U(5.75, 10.75)     12.5-17.5 s, mean 15
+VIBRISSAE STIM   5.25 s                 U(7.25, 12.25)     12.5-17.5 s, mean 15
+OPTOGENETICS     5.25 s                 U(47.25, 62.25)    52.5-67.5 s, mean 60
+
+Fixed time per trial:
+PAVLOVIAN      cue-to-reward 2.00 + reward pulse 0.25 + per-trial delay 2.00 + lick-quiet 2.00
+INSTRUMENTAL   cue-to-outcome 2.50 + outcome pulse 0.25 + per-trial delay 2.00 + lick-quiet 2.00
+VIBRISSAE STIM per-trial delay 5.00 + stim pulse 0.25
+OPTOGENETICS   per-trial delay 5.00 + trigger pulse 0.25
+
+Pavlovian and Instrumental wait for 2 s without licking before each cue, so licking during that
+window lengthens that trial's ITI beyond the range above.
+The first trial uses the delay saved in the workflow (the midpoint of the draw), not a random draw.
+To change an ITI, edit Lower/Upper in the Random ITI (or Sample ITI) node: draw = target ITI - fixed time.
+
+
 -------------------------------------------------------------------------------------------
 
 Teensy 4.1 B
