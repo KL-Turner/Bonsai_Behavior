@@ -1,4 +1,19 @@
 /*
+  TeensyA_BehaviorDAQ - firmware for TEENSY A, the behavior DAQ that Bonsai talks to.
+
+  Bonsai (CreateArduino node) uses this Teensy for every digital input/output and analog input in the
+  behavior workflows. It speaks the Firmata protocol and is derived from the StandardFirmata example
+  (credits and license below; LICENSE.txt in this folder). Changes from the stock example:
+    - analog inputs are sampled at 1 kHz by default (stock: every 19 ms unless the host asks)
+    - identifies itself: open the Arduino Serial Monitor on this port and it prints TEENSY A, the board
+      and its serial number. It only does this when nothing is talking Firmata to it (it waits 2 s for
+      a Firmata command first), so the text never goes to Bonsai.
+
+  The Serial Monitor must be CLOSED before starting Bonsai: a COM port can only be open in one program
+  at a time, and Bonsai needs this one.
+
+  ------------------------------------------------------------------------------------------------------
+
   Firmata is a generic protocol for communicating with microcontrollers
   from software on a host computer. It is intended to work with
   any host computer software package.
@@ -26,6 +41,9 @@
 #include <Servo.h>
 #include <Wire.h>
 #include <Firmata.h>
+#include "TeensyID.h"
+
+ConnectionWatcher hostConnection;  // notices the serial port being opened
 
 #define I2C_WRITE B00000000
 #define I2C_READ B00001000
@@ -47,8 +65,6 @@
  * GLOBAL VARIABLES
  *============================================================================*/
 
-bool boardIdentified = false;  // Ensure message prints only once
-
 #ifdef FIRMATA_SERIAL_FEATURE
 SerialFirmata serialFeature;
 #endif
@@ -66,7 +82,10 @@ byte portConfigInputs[TOTAL_PORTS];  // each bit: 1 = pin in INPUT, 0 = anything
 /* timer variables */
 unsigned long currentMillis;         // store the current value from millis()
 unsigned long previousMillis;        // for comparison with currentMillis
-unsigned int samplingInterval = 19;  // how often to run the main loop (in ms)
+// Analog sampling period in ms. The stock example uses 19 (about 50 Hz) and relies on the host to
+// request something faster; 1 here means 1 kHz even if the host never asks. Bonsai still sets it
+// through CreateArduino > SamplingInterval, and 1 ms is the fastest this sketch can go.
+unsigned int samplingInterval = 1;
 
 /* i2c data */
 struct i2c_device_info {
@@ -774,8 +793,17 @@ void loop() {
 
   /* STREAMREAD - processing incoming messagse as soon as possible, while still
    * checking digital inputs.  */
-  while (Firmata.available())
+  while (Firmata.available()) {
+    hostConnection.hostSpoke();  // a Firmata host (Bonsai) is talking: stay silent
     Firmata.processInput();
+  }
+
+  // Port opened but no Firmata command for 2 s: that is a person with the Serial Monitor, so say who we are.
+  if (hostConnection.update(2000)) {
+    printTeensyID("A", "TeensyA_BehaviorDAQ", "Behavior DAQ for Bonsai (Firmata, analog inputs at 1 kHz)");
+    Serial.println(" Use THIS COM port in Bonsai (CreateArduino > PortName).");
+    Serial.println(" Close this Serial Monitor before starting Bonsai.");
+  }
 
   // TODO - ensure that Stream buffer doesn't go over 60 bytes
 
@@ -802,26 +830,4 @@ void loop() {
 #ifdef FIRMATA_SERIAL_FEATURE
   serialFeature.update();
 #endif
-
-  if (!boardIdentified) {  // Only print if it hasn't already been printed
-    Serial.println("\nStandardFirmata loaded on:");
-
-#if defined(TEENSY41)
-    Serial.println("Teensy 4.1");
-#elif defined(TEENSY40)
-    Serial.println("Teensy 4.0");
-#elif defined(__MK66FX1M0__)  // Teensy 3.6
-    Serial.println("Teensy 3.6");
-#elif defined(__MK64FX512__)  // Teensy 3.5
-    Serial.println("Teensy 3.5");
-#elif defined(__MK20DX256__)  // Teensy 3.2/3.1
-    Serial.println("Teensy 3.2 / 3.1");
-#elif defined(__MK20DX128__)  // Teensy 3.0
-    Serial.println("Teensy 3.0");
-#else
-    Serial.println("Unknown Board");
-#endif
-
-    boardIdentified = true;  // Prevent further prints
-  }
 }

@@ -1,7 +1,10 @@
 #include "waveTable.h"
 #include <Adafruit_MCP4728.h>
 #include <Wire.h>
-#include <Bounce.h>
+#include "TeensyID.h"
+
+ConnectionWatcher hostConnection; // notices the Serial Monitor being opened
+bool idRequested = false; // set when a ? arrives over serial
 
 const int Fs = 5000; // sampling rate
 const int waveMax = 4095; // it's a 12bit dac, so this will always be the max voltage out
@@ -39,59 +42,164 @@ bool newData = false;
 
 Adafruit_MCP4728 mcp;
 IntervalTimer t1;
-Bounce trigger = Bounce(trigPin,50); 
+
+// The MCP4728 address differs between boxes (0x60 to 0x64 so far; the chip allows 0x60 to 0x67), so the
+// sketch scans the whole range at startup and uses the first chip that answers. The same sketch works on
+// every box; the address it found is printed on the serial monitor.
+const uint8_t dacAddrFirst = 0x60;
+const uint8_t dacAddrLast = 0x67;
+bool dacFound = false;
+uint8_t dacAddr = 0;
+int lastWritten[4] = {-1,-1,-1,-1}; // last value sent to each DAC channel (-1 = nothing sent yet)
+elapsedMillis sinceDacScan;
+
+// The timer only counts sample ticks. All the work (trigger, waveform, I2C, serial) runs in loop(), one
+// sample per tick, so nothing slow runs inside an interrupt.
+volatile uint32_t pendingTicks = 0;
+uint32_t missedTicks = 0;
+
+// Trigger edge detection. The trigger is a clean TTL from Teensy A, so it is not debounced: a rising
+// edge is accepted once the pin reads HIGH on two samples in a row (0.2 to 0.4 ms after the edge).
+bool trigPrev = false; // level the pin had settled at
+uint8_t trigHighCount = 0;
+
+bool findDac(){
+  for (uint8_t addr = dacAddrFirst; addr <= dacAddrLast; addr++){
+    if (mcp.begin(addr)){
+      dacAddr = addr;
+      Wire.setClock(1000000); // must be set after mcp.begin or else it doesn't work
+      for (int i = 0; i < 4; i++){
+        lastWritten[i] = -1; // force all four channels to be written to 0
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+// who am I: printed every time the Serial Monitor is opened, and whenever a ? is sent
+void printIdentity(){
+  printTeensyID("B", "SWGBE", "Vibrissae piezo waveform generator (trigger in on pin 33, MCP4728 DAC out)");
+  reportDac();
+  Serial.println(" Set a waveform with <channel,type,ms,amplitude,ipi ms,reps,baseline ms>   Send ? to show this again");
+}
+
+void reportDac(){
+  if (dacFound){
+    Serial.print("Found MCP4728 chip at address 0x");
+    Serial.println(dacAddr, HEX);
+  } else {
+    Serial.println("Failed to find MCP4728 chip at any address from 0x60 to 0x67 - check wiring and power");
+  }
+}
 
 void setup() {
 
+  // Internal pull-down: a disconnected or unpowered trigger cable reads LOW instead of floating.
+  pinMode(trigPin, INPUT_PULLDOWN);
+
   Serial.begin(9600); // baud rate here doesn't matter for teensy
-  Serial.println("Connected");
 
   Wire.begin();
-  
-  // Try to initialize
-  if (!mcp.begin(0x60)) {
-    Serial.println("Failed to find MCP4728 chip"); 
-  } else{
-    Serial.println("Found MCP4728 chip");
-    mcp.setChannelValue(MCP4728_CHANNEL_A, 0);
-    mcp.setChannelValue(MCP4728_CHANNEL_B, 0);
-    mcp.setChannelValue(MCP4728_CHANNEL_C, 0);
-    mcp.setChannelValue(MCP4728_CHANNEL_D, 0);
-  }
-  
-  Wire.setClock(1000000); // holy fucking shit, this must be set after mcp.begin or else it doesn't work
-  
-  t1.begin(waveRun, 1E6/Fs);
+
+  dacFound = findDac();
+  sinceDacScan = 0;
+
+  trigPrev = (digitalRead(trigPin) == HIGH); // a line already HIGH at boot is not a trigger
+
+  t1.begin(sampleTick, 1E6/Fs);
 
 }
 
-// functions called by timer should be short, run as quickly as
-// possible, and should avoid calling other functions if possible.
+// called by the timer at Fs; kept to one line on purpose
+void sampleTick(){
+  pendingTicks++;
+}
 
-void waveRun(){
+void loop(){
 
+  // serial commands
   recvWithStartEndMarkers();
   parseData();
-  
+
+  if (hostConnection.update(300) || idRequested){
+    idRequested = false;
+    printIdentity();
+  }
+
+  // no DAC yet: look again once a second, and say so when it appears
+  if (!dacFound){
+    if (sinceDacScan >= 1000){
+      sinceDacScan = 0;
+      dacFound = findDac();
+      if (dacFound){
+        reportDac();
+      }
+    }
+  }
+
+  // take one sample tick, if one is due
+  noInterrupts();
+  uint32_t due = pendingTicks;
+  if (due > 0){
+    pendingTicks = due - 1;
+  }
+  if (due > (uint32_t) Fs/10){ // more than 100 ms behind (I2C stalled): drop the backlog instead of racing to catch up
+    missedTicks += pendingTicks;
+    pendingTicks = 0;
+  }
+  interrupts();
+
+  if (due > 0){
+    waveRun();
+  }
+}
+
+// one sample: runs once per timer tick, from loop()
+void waveRun(){
+
   pollTrigger(); // check for triggers
   waveWrite(); // set values
 
-  mcp.setChannelValue(MCP4728_CHANNEL_A, curVal[0]); // send the value to the dac
-  mcp.setChannelValue(MCP4728_CHANNEL_B, curVal[1]); // send the value to the dac
-  mcp.setChannelValue(MCP4728_CHANNEL_C, curVal[2]); // send the value to the dac
-  mcp.setChannelValue(MCP4728_CHANNEL_D, curVal[3]); // send the value to the dac
+  // send the values to the dac; only channels whose value changed are written, which keeps the I2C
+  // traffic well inside one sample period
+  if (dacFound){
+    const MCP4728_channel_t chan[4] = {MCP4728_CHANNEL_A, MCP4728_CHANNEL_B, MCP4728_CHANNEL_C, MCP4728_CHANNEL_D};
+    for (int i = 0; i < 4; i++){
+      if (curVal[i] != lastWritten[i]){
+        if (mcp.setChannelValue(chan[i], curVal[i])){
+          lastWritten[i] = curVal[i];
+        } // on failure lastWritten is left alone, so the write is retried on the next sample
+      }
+    }
+  }
 
 }
 
 void pollTrigger(){
-  // check for a trigger
-  if (trigger.update()){
-    if (trigger.risingEdge()){
-      fire = true;
-      for (int i = 0; i< 4; i++){
-        stimOn[i] = true;
-        inBase[i] = true;
-      }
+  // check for a rising edge on the trigger pin
+  bool high = (digitalRead(trigPin) == HIGH);
+  if (!high){
+    trigPrev = false;
+    trigHighCount = 0;
+    return;
+  }
+  if (trigPrev){
+    return; // still the same pulse
+  }
+  trigHighCount++;
+  if (trigHighCount < 2){
+    return; // wait for a second HIGH sample
+  }
+  trigPrev = true;
+  trigHighCount = 0;
+  // a trigger that arrives while a stimulus is still running is ignored (restarting part-way through
+  // would garble the waveform)
+  if (!fire){
+    fire = true;
+    for (int i = 0; i< 4; i++){
+      stimOn[i] = true;
+      inBase[i] = true;
     }
   }
 }
@@ -193,6 +301,9 @@ void recvWithStartEndMarkers() {
         else if (rc == startMarker) {
             recvInProgress = true;
         }
+        else if (rc == '?') {
+            idRequested = true;
+        }
     }
 }
 
@@ -253,6 +364,11 @@ void parseData() {      // split the data into its parts
     // this is always computed, but only used if using whale stim
     whaleStep[chanSelect] = (int) ceil((float) waveDur[chanSelect]/SamplesNum); // how quickly to step through the asymCosine
 
+    reportDac();
+    if (missedTicks > 0){
+      Serial.print("Samples skipped because the DAC was slow to respond: ");
+      Serial.println(missedTicks);
+    }
     Serial.println("---------");
     for (int i = 0; i < 4; i++){
       Serial.print("Channel ");
@@ -288,10 +404,3 @@ int linspace(float const n, float const d1, float const d2, int const i){
   float n1 = n-1;
   return round(d1 + (i)*(d2 - d1)/n1);
 }
- 
-void loop(){
-}
-
-
-
-

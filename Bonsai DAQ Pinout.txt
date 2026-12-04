@@ -133,6 +133,75 @@ Teensy 4.1 B
 18 SCA - MCP4725 CHIP B (0x063) TO BD200 (INPUT 2, Pin3) TO PIEZO B (Pin6+, Pin7-)
 19 SCL - MCP4725 CHIP B (0x063) TO BD200 (INPUT 2, Pin3) TO PIEZO B (Pin6+, Pin7-)
 
+FIRMWARE NOTES
+
+WHICH SKETCH GOES WHERE
+- Teensy A: Arduino/TeensyA_BehaviorDAQ (our version of StandardFirmata). Upload once; it stays loaded.
+- Teensy B: Arduino/TeensyB_Stim, which does both the vibrissae piezo waveforms and the opto LED +
+  PMT shutter, so Teensy B does not need re-uploading between experiments. NOT YET RUN ON THE RIG.
+  Until it has been checked, the two sketches it combines are still here as a fallback:
+  Arduino/SWGBE (piezo only) and Arduino/AlternatingFrameOpto_v2 (opto only).
+  The old AlternatingFrameOpto v1 (no shutter) was deleted; it is in the git history.
+
+WHICH TEENSY IS WHICH
+- Double-click Find-Teensys.bat (top folder). It lists every Teensy with its COM port and identity:
+      COM5   TEENSY A  -  TeensyA_BehaviorDAQ   Teensy 4.1   serial ...   <- use this port in Bonsai
+      COM7   TEENSY B  -  SWGBE                 Teensy 4.1   serial ...
+  Close Bonsai and the Arduino Serial Monitor first; a port open elsewhere shows as "in use".
+- Or open the Arduino Serial Monitor on a port: every sketch prints TEENSY A or TEENSY B, the sketch
+  name, the board and its serial number each time the monitor is opened. On Teensy B, send ? to
+  print it again. Teensy A takes 2 s to answer.
+- Teensy A's Serial Monitor must be CLOSED before starting Bonsai. A COM port can be open in only
+  one program at a time, and Bonsai needs Teensy A's. Teensy B's monitor can stay open, because
+  Bonsai never opens that port (Teensy B is driven by TTL lines only).
+- Both sketches must be uploaded once for this to work; a Teensy still running an older sketch
+  shows as "no identity received".
+
+ARDUINO SETUP ON A NEW PC
+- Arduino IDE 2 + Teensy boards: File > Preferences > Additional boards manager URLs, add
+  https://www.pjrc.com/teensy/package_teensy_index.json then Boards Manager > install "Teensy".
+- Library Manager: "Adafruit MCP4728" (accept "install all" so Adafruit BusIO comes with it), for SWGBE.
+- Firmata, Servo, Wire and IntervalTimer come with the Teensy package; nothing to install.
+- Tools > Board > Teensy 4.1, Tools > USB Type > Serial.
+
+TEENSYA_BEHAVIORDAQ (Teensy A; formerly StandardFirmata)
+- Use this sketch, not File > Examples > Firmata > StandardFirmata. It samples at 1 kHz by default;
+  the stock example defaults to one sample every 19 ms (about 50 Hz) unless the host asks for faster.
+- Bonsai also requests 1 ms (CreateArduino > SamplingInterval = 1). If that is ever left at a larger
+  value the analog rate drops to match, whatever the firmware default is.
+- It prints its identity only when the port is opened and no Firmata command arrives for 2 s (a person
+  with the Serial Monitor), so the text does not go to Bonsai.
+
+TEENSYB_STIM (Teensy B; piezo + opto combined)
+- Piezo trigger on pin 33, opto trigger on pin 35. Each runs on its own; both can run in one trial.
+- All settings are in the SETTINGS block at the top of the sketch. Nothing is set over serial.
+  The Serial Monitor shows the settings in use, the DAC address, and each trigger as it arrives.
+- Default piezo: channel A, 10 whale pulses, 25 ms long, 25 ms apart (20 Hz for 475 ms), amplitude
+  4095 (the 12-bit maximum; 4096 is not a valid value). Channels B-D off.
+- Default opto: 1 s at 20 Hz, 5 ms pulses, shutter closed 100 ms before to 100 ms after.
+- The whale pulse is stretched to whatever pulse length is set, so it always returns smoothly to 0.
+  SWGBE cut the shape short for lengths that are not a multiple of 20 ms: at 25 ms it stopped 63%
+  of the way through and dropped from about 70% of peak straight to 0.
+- The opto continuous mode no longer pauses everything while it runs, so a piezo waveform can play
+  during an opto train.
+- DAC address scan, trigger handling and pull-downs are as described for SWGBE and v2 below.
+
+SWGBE (Teensy B; fallback, piezo only)
+- DAC is an MCP4728. Its I2C address differs between the boxes (0x60 to 0x64), so the sketch scans
+  0x60-0x67 at start-up and uses the first chip that answers. One sketch for every box; the address
+  found is printed on the serial monitor (and again after every parameter message).
+- Trigger (pin 33): no debounce. A rising edge starts the waveform 0.2-0.4 ms later. The previous
+  version waited 50 ms, so waveforms now start about 50 ms earlier relative to the trigger than in
+  older recordings.
+- A trigger that arrives while a waveform is still playing is ignored.
+- Trigger pin uses the internal pull-down, so an unplugged trigger cable cannot start a waveform.
+
+ALTERNATINGFRAMEOPTO v2 (Teensy B; fallback, opto only)
+- Opto pulses stay inside the stim frame: a pulse that would not finish before the next frame is
+  not started, and one still on when a frame starts is cut off. Applies to alternating-frame mode.
+- Start trigger (pin 35) and frame inputs (pins 30/31) use the internal pull-downs.
+- Mode switches (alternating frames, alternating shutter, frame source) are at the top of the sketch.
+
 Internal: M3 x 6
 Front: M3 x 8
 Fans: M3 x 16

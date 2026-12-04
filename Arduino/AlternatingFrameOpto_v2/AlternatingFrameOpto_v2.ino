@@ -1,4 +1,7 @@
 #include <IntervalTimer.h>
+#include "TeensyID.h"
+
+ConnectionWatcher hostConnection;  // notices the Serial Monitor being opened
 
 // =========================================================================================================
 // =========================================================================================================
@@ -75,6 +78,7 @@ IntervalTimer frameGenTimer;
 volatile unsigned long frameCounter = 0;
 volatile unsigned long framePeriod = 0;          // most recent frame period (us)
 volatile unsigned long lastFrameRiseTime = 0;    // micros() of the last external frame edge
+volatile unsigned long frameStartUs = 0;         // micros() at the start of the current frame (either source)
 volatile unsigned long frameHighDuration = 0;
 volatile unsigned long frameLowDuration = 0;
 volatile bool measuringHigh = true;
@@ -85,6 +89,9 @@ volatile bool stimulationPending = false;        // waiting for the next odd fra
 volatile bool optoArmed = false;                 // opto may fire ONLY when true (shutter confirmed CLOSED)
 bool optoState = false;                          // current opto LED level (owned by driveOpto in loop())
 unsigned long optoEdgeUs = 0;                    // micros() of the last opto edge (drives the 5/45 timing)
+// A pulse is only started if it will finish this long before the next frame is due, so the LED is never
+// on when an imaging frame begins. Covers frame-to-frame jitter in the scope/camera clock.
+const unsigned long optoFrameGuardUs = 500;
 volatile unsigned long stimulationStartTime = 0; // written in the frame ISR, read in loop()
 
 // Shutter sequencer (alternating mode): non-blocking state machine in loop().
@@ -129,6 +136,19 @@ void forceOptoOff() {
   optoEdgeUs = micros();
 }
 
+// Who am I, and how am I configured. Printed every time the Serial Monitor is opened and whenever a ? is sent.
+void printIdentity() {
+  printTeensyID("B", "AlternatingFrameOpto v2", "Opto LED pulses + PMT shutter (trigger in on pin 35)");
+  Serial.print(" useAlternatingFrames="); Serial.print(useAlternatingFrames);
+  Serial.print(" useAlternatingShutter="); Serial.print(useAlternatingShutter);
+  Serial.print(" frameSource=");
+  if (frameSource == FRAME_2P)        { Serial.println("2P (PrairieView, pin 31)"); }
+  else if (frameSource == FRAME_1P)   { Serial.println("1P (Andor, pin 30)"); }
+  else { Serial.print("SIMULATED @ "); Serial.print(internalFrameRateHz); Serial.println(" Hz"); }
+  Serial.print(" Stim: "); Serial.print(optoDurationSec); Serial.print(" s at "); Serial.print(optoFreqHz);
+  Serial.print(" Hz, "); Serial.print(optoPulseWidthMs); Serial.println(" ms pulses.   Send ? to show this again");
+}
+
 // ---- Setup / loop ---------------------------------------------------------------------------------------
 void setup() {
   // PMT shutter: drive LOW (= OPEN = normal imaging) as the very first action so pin 37 spends the least
@@ -139,21 +159,16 @@ void setup() {
 
   pinMode(optoPin, OUTPUT);
   digitalWrite(optoPin, LOW);
-  pinMode(startPin, INPUT);
+  // Internal pull-down: a disconnected or unpowered trigger cable reads LOW instead of floating.
+  pinMode(startPin, INPUT_PULLDOWN);
 
   Serial.begin(115200);
-  Serial.print("AlternatingFrameOpto v2 | useAlternatingFrames="); Serial.print(useAlternatingFrames);
-  Serial.print(" useAlternatingShutter="); Serial.print(useAlternatingShutter);
-  Serial.print(" frameSource=");
-  if (frameSource == FRAME_2P)        { Serial.println("2P (PrairieView, pin 31)"); }
-  else if (frameSource == FRAME_1P)   { Serial.println("1P (Andor, pin 30)"); }
-  else { Serial.print("SIMULATED @ "); Serial.print(internalFrameRateHz); Serial.println(" Hz"); }
 
   // Frame source: internal software clock, or an external camera/scope frame sync.
   if (frameSource == FRAME_SIMULATED) {
     frameGenTimer.begin(internalFrameTick, internalFramePeriodUs);
   } else {
-    pinMode(frameInputPin, INPUT);
+    pinMode(frameInputPin, INPUT_PULLDOWN);  // no phantom frames if the frame cable is unplugged
     attachInterrupt(digitalPinToInterrupt(frameInputPin), measureFramePeriod, CHANGE);
   }
 
@@ -161,6 +176,13 @@ void setup() {
 }
 
 void loop() {
+  // Identify ourselves when the Serial Monitor is opened, or when asked with a ?.
+  bool showIdentity = hostConnection.update(300);
+  while (Serial.available() > 0) {
+    if (Serial.read() == '?') showIdentity = true;
+  }
+  if (showIdentity) printIdentity();
+
   // Start on a RISING edge of startPin (a brief "go" pulse), debounced -- exactly one sequence per pulse,
   // so a held/long trigger line cannot auto-repeat.
   bool startPinHigh = (digitalRead(startPin) == HIGH);
@@ -277,6 +299,7 @@ void loop() {
 // Per-frame stim bookkeeping, called once per new frame by both frame sources. Opto emission itself is
 // handled in loop() (driveOpto), so this stays short (safe inside an ISR / timer callback).
 void onNewFrame() {
+  frameStartUs = micros();
   frameCounter++;
   if (stimulationPending && (frameCounter % 2 != 0)) {
     stimulationPending = false;
@@ -315,20 +338,35 @@ void internalFrameTick() {
 // ---- Non-blocking opto pulse generator ------------------------------------------------------------------
 // Driven from loop() every iteration (loop never blocks in alternating mode, so edges land within a few
 // microseconds of target). Emits the 5/45 ms carrier ONLY while a stim is active, the shutter is confirmed
-// closed (optoArmed), and we are on an odd (stim) frame. optoArmed==true implies the shutter was commanded
+// closed (optoArmed), and we are on an odd (stim) frame. Pulses are kept inside the stim frame: one that
+// would not finish before the next frame is not started, and one still on at a frame edge is cut off. optoArmed==true implies the shutter was commanded
 // CLOSED >= shutterActuationMs ago, so the LED never fires while the shutter is open or still moving. It runs
 // in loop() thread context alongside the shutter writes, so there is no ISR race; when disabled it leaves
 // optoPin LOW and never fights bypass mode's direct writes (which run while loop() is blocked in generateShutteredStim).
 void driveOpto() {
-  unsigned long now = micros();
-  if (optoState) {                                  // LED currently ON -> end the pulse after pulseOnUs
-    if (now - optoEdgeUs >= pulseOnUs) {
+  // Snapshot the frame state together so the count and its start time belong to the same frame.
+  noInterrupts();
+  const unsigned long fc = frameCounter;
+  const unsigned long frameStart = frameStartUs;
+  const unsigned long period = framePeriod;
+  const bool active = stimulationActive;
+  interrupts();
+  const bool stimFrame = (fc % 2 != 0);
+  const unsigned long now = micros();
+
+  if (optoState) {
+    // LED currently ON -> end the pulse after pulseOnUs, or at once if the stim frame is over (a new
+    // imaging frame started, the stim ended, or opto was disarmed). A pulse never runs into an imaging frame.
+    if ((now - optoEdgeUs >= pulseOnUs) || !stimFrame || !active || !optoArmed) {
       digitalWrite(optoPin, LOW);
       optoState = false;
       optoEdgeUs = now;
     }
-  } else {                                          // LED off -> start a pulse if enabled and off long enough
-    if (stimulationActive && optoArmed && (frameCounter % 2 != 0) && (now - optoEdgeUs >= pulseOffUs)) {
+  } else if (active && optoArmed && stimFrame && (now - optoEdgeUs >= pulseOffUs)) {
+    // LED off -> start a pulse only if the whole pulse fits in what is left of this stim frame.
+    // period == 0 means no frame period has been measured yet; the clip above still protects that case.
+    const bool fits = (period == 0) || ((now - frameStart) + pulseOnUs + optoFrameGuardUs <= period);
+    if (fits) {
       digitalWrite(optoPin, HIGH);
       optoState = true;
       optoEdgeUs = now;
