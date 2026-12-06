@@ -4,13 +4,13 @@
 // the monitor is opened, so Teensy A and Teensy B cannot be mixed up:
 //
 //   ============================================================
-//    TEENSY A  -  TeensyA_BehaviorDAQ
+//    TEENSY A  -  TeensyA_FirmataDAQ
 //    <what this sketch does>
 //    Board: Teensy 4.1    Serial number: 12345670
 //   ============================================================
 //
 // The serial number is the one Windows shows for the USB device, so it also identifies the COM port
-// (see Find-Teensys.ps1 in the top folder, which lists every Teensy with its COM port and identity).
+// (see Find-Teensys.ps1 in the Tools folder, which lists every Teensy with its COM port and identity).
 // The same file is copied into each sketch folder; keep the copies identical.
 #ifndef TeensyID_h
 #define TeensyID_h

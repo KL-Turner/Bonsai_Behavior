@@ -1,5 +1,5 @@
 /*
-  TeensyB_Stim - firmware for TEENSY B: vibrissae piezo waveforms AND opto LED + PMT shutter, in one sketch.
+  TeensyB_StimParams - firmware for TEENSY B: vibrissae piezo waveforms AND opto LED + PMT shutter, in one sketch.
 
   Two independent stimulators, each started by its own TTL trigger from Teensy A (Bonsai):
     - PIEZO: trigger on pin 33 -> plays a waveform on up to 4 DAC channels (MCP4728 on I2C).
@@ -30,12 +30,14 @@
 //
 //   waveform   WAVE_WHALE (fast rise, slow fall), WAVE_SQUARE, WAVE_RAMP_UP, WAVE_RAMP_DOWN, WAVE_PYRAMID
 //   pulseMs    length of one pulse (ms)
-//   amplitude  peak output, 0-4095 (12-bit DAC; 4095 = full scale). 0 switches the channel off.
+//   amplitude  peak output in DAC counts, 0-4095 (4095 = the DAC's supply voltage). 0 switches the channel
+//              off. Values above what the piezo driver accepts are reduced to that limit (see
+//              dacSupplyVolts / driverMaxInputVolts below), so 4095 here means "as much as the driver takes".
 //   gapMs      time between the end of one pulse and the start of the next (ms)
 //   pulses     number of pulses. 0 switches the channel off.
 //   delayMs    wait after the trigger before the first pulse (ms); lets channels be offset from each other
 //
-// Default channel A: 10 whale pulses, 25 ms long, 25 ms apart (a 20 Hz train lasting 475 ms), full scale.
+// Default channel A: 10 whale pulses, 25 ms long, 25 ms apart (a 20 Hz train lasting 475 ms), full stroke.
 enum Waveform { WAVE_WHALE, WAVE_SQUARE, WAVE_RAMP_UP, WAVE_RAMP_DOWN, WAVE_PYRAMID };
 struct PiezoSettings {
   Waveform waveform;
@@ -52,6 +54,14 @@ const PiezoSettings piezo[4] = {
   { WAVE_SQUARE,   0,       0,         0,     0,      0 },   // DAC channel C (off)
   { WAVE_SQUARE,   0,       0,         0,     0,      0 },   // DAC channel D (off)
 };
+
+// Piezo driver limit. The DAC drives a PiezoDrive BD200, whose signal input range is 0-3 V (gain 67.7, so
+// 3 V in = about 200 V out, the most the driver and the CTS NAC2228/NAC2229 benders are rated for). The
+// DAC's full scale (4095) equals its supply voltage, so on a 5 V supply 4095 would put 5 V into a 3 V
+// input. Amplitudes are therefore limited to driverMaxInputVolts: 2457 counts on a 5 V supply, 3722 on 3.3 V.
+// Set dacSupplyVolts to the voltage actually on the MCP4728's VDD pin (measure it if unsure).
+constexpr float dacSupplyVolts      = 5.0f;   // MCP4728 supply voltage (V)
+constexpr float driverMaxInputVolts = 3.0f;   // largest voltage the piezo driver input accepts (V)
 
 // ---- Opto stimulus MODE switches -------------------------------------------------------------------------
 // Stimulus pattern: useAlternatingFrames
@@ -123,6 +133,10 @@ static_assert(shutterLeadMs >= shutterActuationMs, "shutterLeadMs must be >= shu
 // (Rarely changed.)
 const int piezoSampleRateHz = 5000;             // DAC update rate (samples per second)
 const int dacMax = 4095;                        // 12-bit DAC full scale
+// Largest amplitude allowed, in DAC counts (rounded down so the output never exceeds the driver's limit).
+constexpr int piezoAmplitudeLimit = (driverMaxInputVolts >= dacSupplyVolts) ? 4095
+                                    : (int)(driverMaxInputVolts / dacSupplyVolts * 4095.0f);
+static_assert(dacSupplyVolts > 0.0f && driverMaxInputVolts > 0.0f, "piezo voltages must be positive");
 // The MCP4728 address differs between boxes (0x60 to 0x64 so far; the chip allows 0x60 to 0x67), so the
 // sketch scans the whole range at startup and uses the first chip that answers. The same sketch works on
 // every box; the address it found is shown in the Serial Monitor.
@@ -215,7 +229,7 @@ uint32_t piezoPulseSamples[4] = { 0, 0, 0, 0 };
 uint32_t piezoGapSamples[4]   = { 0, 0, 0, 0 };
 uint32_t piezoDelaySamples[4] = { 0, 0, 0, 0 };
 uint32_t piezoTotalSamples[4] = { 0, 0, 0, 0 };  // whole sequence for this channel: delay + pulses + gaps
-int piezoAmplitude[4] = { 0, 0, 0, 0 };          // amplitude clamped to 0-dacMax
+int piezoAmplitude[4] = { 0, 0, 0, 0 };          // amplitude after limiting to piezoAmplitudeLimit
 uint32_t piezoLongestSamples = 0;                // length of the longest enabled channel
 
 bool piezoPlaying = false;
@@ -229,6 +243,16 @@ bool piezoTrigPrev = false;
 uint8_t piezoTrigHighCount = 0;
 
 // ---- Helpers --------------------------------------------------------------------------------------------
+// Status messages go out only when a program has the serial port open and there is room to send. With the
+// USB cable connected but no Serial Monitor open, nothing reads the port; an unguarded print would
+// eventually block for 120 ms and delay the stimulus that was just triggered.
+bool monitorReady() {
+  return Serial.dtr() && Serial.availableForWrite() >= 200;
+}
+void logLine(const char *msg) {
+  if (monitorReady()) Serial.println(msg);
+}
+
 // Drive the PMT shutter. HIGH = CLOSED (PMTs protected), LOW = OPEN. Every operational shutter write goes
 // through here (the boot LOW in setup() stays a direct digitalWrite).
 void setShutter(bool closed) {
@@ -257,14 +281,19 @@ const char *waveformName(Waveform w) {
 }
 
 // Look for the DAC at every possible address. Returns true (and sets dacAddr) when one answers.
+// Each address is probed with a bare I2C address check; the DAC library is started once, on the address
+// that answered. (Calling dac.begin() for every address on every rescan uses up memory each time and
+// would crash the Teensy after about 45 minutes with no DAC attached.)
 bool findDac() {
+  Wire.setClock(100000);                           // scan at standard speed
   for (uint8_t addr = dacAddrFirst; addr <= dacAddrLast; addr++) {
-    if (dac.begin(addr)) {
-      dacAddr = addr;
-      Wire.setClock(1000000);                      // fast I2C; must be set AFTER dac.begin or it does not work
-      for (int ch = 0; ch < 4; ch++) piezoWritten[ch] = -1;  // force all four channels to be written
-      return true;
-    }
+    Wire.beginTransmission(addr);
+    if (Wire.endTransmission() != 0) continue;     // nothing answered at this address
+    if (!dac.begin(addr)) continue;
+    dacAddr = addr;
+    Wire.setClock(1000000);                        // fast I2C; must be set AFTER dac.begin or it does not work
+    for (int ch = 0; ch < 4; ch++) piezoWritten[ch] = -1;  // force all four channels to be written
+    return true;
   }
   return false;
 }
@@ -280,7 +309,7 @@ void printDacStatus() {
 
 // Who am I, and how am I configured. Printed every time the Serial Monitor is opened and whenever a ? is sent.
 void printIdentity() {
-  printTeensyID("B", "TeensyB_Stim", "Vibrissae piezo waveforms (trigger pin 33) + opto LED and PMT shutter (trigger pin 35)");
+  printTeensyID("B", "TeensyB_StimParams", "Vibrissae piezo waveforms (trigger pin 33) + opto LED and PMT shutter (trigger pin 35)");
   printDacStatus();
   for (int ch = 0; ch < 4; ch++) {
     Serial.print(" Piezo channel "); Serial.print((char)('A' + ch)); Serial.print(": ");
@@ -288,7 +317,10 @@ void printIdentity() {
     Serial.print(piezo[ch].pulses); Serial.print(" x "); Serial.print(waveformName(piezo[ch].waveform));
     Serial.print(", "); Serial.print(piezoPulseSamples[ch] * 1000.0 / piezoSampleRateHz); Serial.print(" ms pulse, ");
     Serial.print(piezoGapSamples[ch] * 1000.0 / piezoSampleRateHz); Serial.print(" ms gap, amplitude ");
-    Serial.print(piezoAmplitude[ch]); Serial.print(", delay ");
+    Serial.print(piezoAmplitude[ch]); Serial.print(" ("); Serial.print(piezoAmplitude[ch] * dacSupplyVolts / dacMax);
+    Serial.print(" V to the driver");
+    if (piezo[ch].amplitude > piezoAmplitudeLimit) { Serial.print(", reduced from "); Serial.print(piezo[ch].amplitude); }
+    Serial.print("), delay ");
     Serial.print(piezoDelaySamples[ch] * 1000.0 / piezoSampleRateHz); Serial.print(" ms (total ");
     Serial.print(piezoTotalSamples[ch] * 1000.0 / piezoSampleRateHz); Serial.println(" ms)");
   }
@@ -324,7 +356,7 @@ void setup() {
 
   // Piezo: convert the settings from ms to samples.
   for (int ch = 0; ch < 4; ch++) {
-    piezoAmplitude[ch]    = constrain(piezo[ch].amplitude, 0, dacMax);
+    piezoAmplitude[ch]    = constrain(piezo[ch].amplitude, 0, piezoAmplitudeLimit);
     piezoPulseSamples[ch] = (uint32_t)max(0L, lround(piezo[ch].pulseMs / 1000.0 * piezoSampleRateHz));
     piezoGapSamples[ch]   = (uint32_t)max(0L, lround(piezo[ch].gapMs   / 1000.0 * piezoSampleRateHz));
     piezoDelaySamples[ch] = (uint32_t)max(0L, lround(piezo[ch].delayMs / 1000.0 * piezoSampleRateHz));
@@ -373,13 +405,14 @@ void loop() {
       setShutter(true);  // CLOSE shutter at the trigger edge
       shutterPhase = SHUTTER_LEAD;
       shutterPhaseStart = millis();
-      Serial.println("Opto trigger: shutter CLOSED (pin 37 HIGH); stim starts after lead pad.");
+      logLine("Opto trigger: shutter CLOSED (pin 37 HIGH); stim starts after lead pad.");
     }
   }
   prevStartPin = startPinHigh;
 
   // Periodic logging (frame clock; only meaningful in alternating-frame mode).
-  if (useAlternatingFrames && millis() - startTime >= printInterval && (millis() - lastPrintTime >= printInterval)) {
+  if (useAlternatingFrames && millis() - startTime >= printInterval && (millis() - lastPrintTime >= printInterval)
+      && monitorReady()) {
     lastPrintTime = millis();
     Serial.print("Elapsed (s): "); Serial.print((millis() - startTime) / 1000);
     Serial.print("  Frame period (ms): "); Serial.print(framePeriod / 1000.0);
@@ -401,6 +434,7 @@ void loop() {
         shutterPhase = SHUTTER_STIM;
         shutterPhaseStart = millis();
         optoArmed = true;            // shutter has settled CLOSED after the lead pad -> opto may fire
+        optoEdgeUs = micros() - pulseOffUs;  // first pulse may start at once
         lastShutterFrame = frameCounter;
         shutterFrameCloseAt = 0;
         optoArmAt = 0;
@@ -421,9 +455,9 @@ void loop() {
               (framePeriodMs >= (2UL * shutterActuationMs + minImagingWindowMs));
           if (useAlternatingShutter && !alternatingShutterActive) {
             if (framePeriodMs == 0) {
-              Serial.println("Alternate-shutter: no frame period measured yet -- shutter stays CLOSED for the whole stim.");
+              logLine("Alternate-shutter: no frame period measured yet -- shutter stays CLOSED for the whole stim.");
             } else {
-              Serial.println("Alternate-shutter: frames too fast -- shutter stays CLOSED for the whole stim.");
+              logLine("Alternate-shutter: frames too fast -- shutter stays CLOSED for the whole stim.");
             }
           }
         }
@@ -452,11 +486,11 @@ void loop() {
         if (!startedInTime) stimulationPending = false;
         interrupts();
         if (!startedInTime) {
-          optoArmed = false;
+          forceOptoOff();
           alternatingShutterActive = false;
           setShutter(false);
           shutterPhase = SHUTTER_IDLE;
-          Serial.println("Shutter sequencer: no frames started the stim -- shutter reopened (check frame source).");
+          logLine("Shutter sequencer: no frames started the stim -- shutter reopened (check frame source).");
         }
       }
       break;
@@ -465,7 +499,7 @@ void loop() {
       if (millis() - shutterPhaseStart >= shutterLagMs) {
         setShutter(false);           // OPEN shutter -- normal imaging
         shutterPhase = SHUTTER_IDLE;
-        Serial.println("Opto done: shutter OPEN (pin 37 LOW).");
+        logLine("Opto done: shutter OPEN (pin 37 LOW).");
       }
       break;
     case SHUTTER_IDLE:
@@ -639,7 +673,7 @@ int piezoSample(int ch, uint32_t n) {
       break;
     }
   }
-  return constrain((int)lroundf(value), 0, dacMax);
+  return constrain((int)lroundf(value), 0, piezoAmplitudeLimit);
 }
 
 // Rising edge on the piezo trigger pin -> start the waveform on every enabled channel.
@@ -659,7 +693,7 @@ void pollPiezoTrigger() {
   if (!piezoPlaying && piezoLongestSamples > 0) {
     piezoPlaying = true;
     piezoSampleIndex = 0;
-    Serial.println(dacFound ? "Piezo trigger: waveform started." : "Piezo trigger received, but NO DAC FOUND - nothing played.");
+    logLine(dacFound ? "Piezo trigger: waveform started." : "Piezo trigger received, but NO DAC FOUND - nothing played.");
   }
 }
 
@@ -669,7 +703,7 @@ void drivePiezo() {
   if (!dacFound && sinceDacScan >= 1000 && shutterPhase == SHUTTER_IDLE) {
     sinceDacScan = 0;
     dacFound = findDac();
-    if (dacFound) printDacStatus();
+    if (dacFound && monitorReady()) printDacStatus();
   }
 
   // Take one sample tick, if one is due.

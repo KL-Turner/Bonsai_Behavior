@@ -1,0 +1,291 @@
+# Bonsai Behavior
+
+Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
+
+| Folder | What is in it |
+|---|---|
+| `Bonsai/` | The four workflows: `Pavlovian-Conditioning`, `Instrumental-Conditioning`, `Vibrissae-Stimulation`, `Optogenetic-Stimulation` |
+| `TeensyA_FirmataDAQ/` | Firmware for **Teensy A**, the behavior DAQ that Bonsai talks to |
+| `TeensyB_StimParams/` | Firmware for **Teensy B**: vibrissae piezo waveforms + opto LED and PMT shutter |
+| `Tools/` | `Find-Teensys.bat`: lists which COM port is which Teensy |
+| `Fallback/` | Older Teensy B sketches (`SWGBE`, `AlternatingFrameOpto_v2`), kept until `TeensyB_StimParams` is proven on the rig |
+
+## Which Teensy is which
+
+- Double-click `Tools/Find-Teensys.bat`. It lists every Teensy with its COM port and identity:
+
+  ```
+  COM5   TEENSY A  -  TeensyA_FirmataDAQ    Teensy 4.1   serial ...   <- use this port in Bonsai
+  COM7   TEENSY B  -  TeensyB_StimParams    Teensy 4.1   serial ...
+  ```
+
+  Close Bonsai and the Arduino Serial Monitor first; a port open elsewhere shows as "in use".
+- Or open the Arduino Serial Monitor on a port: every sketch prints TEENSY A or TEENSY B, the sketch
+  name, the board and its serial number each time the monitor is opened. On Teensy B, send `?` to
+  print it again. Teensy A takes 5 s to answer.
+- **Teensy A's Serial Monitor must be closed before starting Bonsai.** A COM port can be open in only
+  one program at a time, and Bonsai needs Teensy A's. Teensy B's monitor can stay open, because
+  Bonsai never opens that port (Teensy B is driven by TTL lines only).
+- Both sketches must be uploaded once for this to work; a Teensy still running an older sketch
+  shows as "no identity received".
+
+## Arduino setup on a new PC
+
+- Arduino IDE 2 + Teensy boards: File > Preferences > Additional boards manager URLs, add
+  `https://www.pjrc.com/teensy/package_teensy_index.json`, then Boards Manager > install "Teensy".
+- Library Manager: "Adafruit MCP4728" (accept "install all" so Adafruit BusIO comes with it). Needed
+  for `TeensyB_StimParams` and `SWGBE`.
+- Firmata, Servo, Wire and IntervalTimer come with the Teensy package; nothing to install.
+- Tools > Board > Teensy 4.1, Tools > USB Type > Serial.
+
+---
+
+# Teensy 4.1 A
+
+## Pins
+
+```
+12 DIGITAL INPUT - CAPACITIVE SENSOR A - DIRECT CONNECTION
+11 DIGITAL INPUT - CAPACITIVE SENSOR B - DIRECT CONNECTION
+26 DIGITAL OUTPUT - TRIGGER SOLENOID A - CHANNEL 3
+25 DIGITAL OUTPUT - TRIGGER SOLENOID B - CHANNEL 4
+9 DIGITAL OUTPUT - SYNC ANDOR CAMERA DAQ - CHANNEL 5
+10 DIGITAL OUTPUT - SYNC PRAIRIE VIEW DAQ - CHANNEL 6
+
+14 ANALOG INPUT (A0) - OPTO LED OUTPUT - CHANNEL 9
+15 ANALOG INPUT (A1) - PRAIRIE VIEW FRAME COUNTER - CHANNEL 1
+16 ANALOG INPUT (A2) - ANDOR FRAME COUNTER - CHANNEL 2
+17 ANALOG INPUT (A3) - SOLENOID A TRIGGER - DIGITAL OUTPUT 26
+18 ANALOG INPUT (A4) - SOLENOID B TRIGGER - DIGITAL OUTPUT 25
+19 ANALOG INPUT (A5) - ROTARY ENCODER - DIRECT CONNECTION
+20 ANALOG INPUT (A6) - PIEZO TRIGGER A - DIGITAL OUTPUT 33
+21 ANALOG INPUT (A7) - PIEZO TRIGGER B - DIGITAL OUTPUT 34
+22 ANALOG INPUT (A8) - CAPACITIVE SENSOR A - DIRECT CONNECTION
+23 ANALOG INPUT (A9) - CAPACITIVE SENSOR B - DIRECT CONNECTION
+```
+
+## Firmware: TeensyA_FirmataDAQ (formerly StandardFirmata)
+
+- Upload once; it stays loaded.
+- Use this sketch, not File > Examples > Firmata > StandardFirmata. It samples at 1 kHz by default;
+  the stock example defaults to one sample every 19 ms (about 50 Hz) unless the host asks for faster.
+- Bonsai also requests 1 ms (CreateArduino > SamplingInterval = 1). If that is ever left at a larger
+  value the analog rate drops to match, whatever the firmware default is.
+- It prints its identity only when the port is opened and no Firmata command arrives for 5 s (a person
+  with the Serial Monitor). Bonsai sends its first command 2 s after opening the port, so the text
+  stays out of a Bonsai session; if it ever did arrive, Bonsai ignores it.
+- The sample clock starts when the port is first opened after power-on, so the rate is 1 kHz from the
+  first sample however long the Teensy has been powered. If the USB link stalls for more than 1 s the
+  missed samples are dropped, not sent late in a burst.
+- The Firmata library treats the board as a Teensy 4.0 (40 pins, A0-A13). Every pin used here is in
+  that range; pins 40 and up are not available through Firmata.
+
+## Bonsai workflow defaults
+
+The four workflows are saved with the **Prairie View (2P)** pins. To run on another rig, change
+these two pins in the workflow:
+
+| Rig | Sync output (Sync Recording, both DigitalOutput nodes) | Frame counter (AnalogInput) |
+|---|---|---|
+| Prairie View (default in all workflows) | 10 | A1 |
+| Andor (1P) | 9 | A2 |
+| ReVolt | 10 | A2 |
+
+All other pins are the same on every rig: lick input 12, cue/piezo trigger 33, opto trigger 35,
+reward solenoid 26, failure solenoid 25, opto LED A0, solenoid A A3, solenoid B A4,
+rotary encoder A5, piezo trigger A6, capacitive sensor A8.
+The former ReVolt workflow did not record the rotary encoder (A5).
+
+### Settings (same in all four workflows)
+
+- COM port: COM5 (CreateArduino node).
+- Recording duration: 30 min (Timer under Recording Duration). Everything stops when it fires.
+- Sync pulse: one 0.25 s pulse on the sync pin at the start of the recording.
+- Output folder: `Documents\Temp Bonsai Data` of whoever is logged in (built from `%USERPROFILE%`).
+  The folder is created if missing. Every file name gets a timestamp suffix.
+- Behavior camera: FlyCapture (Point Grey). Needs the FlyCapture2 SDK (x64) installed, with its
+  `bin64` folder on the PATH, and the Bonsai.PointGrey package.
+
+### Files written
+
+- `BehaviorCam-.avi`: behavior camera video, 1280x1024, 30 fps.
+- `BehaviorCamFrames-.csv`: one row per video frame: embedded frame counter, embedded timestamp,
+  PC timestamp. The two embedded columns are only valid if Frame Counter and Timestamp are switched
+  on under Embedded Image Info in FlyCap2 and saved to a camera memory channel; otherwise they hold
+  pixel values.
+- One CSV per analog channel (rotary encoder, capacitive sensor, vibrissae piezo, reward solenoid,
+  frame counter, and `OptoLED-.csv` in Optogenetic-Stimulation): value and PC timestamp per sample.
+
+### Sampling
+
+- Teensy A sends each analog channel once per millisecond (1 kHz), which is its fastest rate.
+- The PC timestamps mark when Bonsai received each sample, not when the Teensy took it. They jitter
+  by up to about 20 ms because USB delivers samples in bursts. Within one file, use the row number as
+  the time base (row N = N ms after that file's first sample) and the timestamp column only as a check.
+- Each channel's file starts when that channel was switched on, a few ms apart from the others, so
+  row N of one file is not exactly the same instant as row N of another. To line channels up, use an
+  event that appears in both, or the first-row timestamps.
+- Analog CSVs have no header row (columns are value, PC timestamp); `BehaviorCamFrames-.csv` has one.
+  The camera's embedded timestamp is the camera's raw clock word, not seconds, and needs decoding.
+- All analog CSVs from one recording should have nearly the same number of rows, about 1000 per
+  second. A large mismatch means samples were dropped.
+
+### Trial logic
+
+- **Pavlovian:** cue, then reward 2 s after cue onset on every trial, whether or not the mouse licks.
+- **Instrumental:** cue, then a 2 s response window. A lick onset in the window is a hit. The outcome
+  (reward on 26 for a hit, failure solenoid on 25 for a miss) is delivered 2.5 s after cue onset in
+  both cases, so reward timing relative to the cue is fixed and separable from Pavlovian.
+- **Vibrissae stimulation / Optogenetic stimulation:** one 0.25 s trigger pulse per trial, no lick
+  requirement.
+- A new ITI is drawn every trial, but the draw is applied to the following trial.
+- When the recording time is up, every trigger and solenoid output is written LOW (the Outputs Low At
+  End branch), so a pulse cut off by the end of the recording cannot leave a valve open. Pressing Stop
+  by hand in the middle of a pulse is NOT covered: check the reward valve is closed if you do that.
+- After the recording time, recording and trials stop but Bonsai still shows the workflow as running.
+  Press Stop.
+- Do not save a workflow after running it (close without saving, or reload it). Bonsai writes the
+  values it computed during the run back into the nodes, so a save would store this PC's output path
+  and the last random ITI in the file.
+- At the start of each recording the lick line's state is read from Teensy A. If that first reading is
+  missed, each trial waits out the 32 s lick timeout until the mouse's first lick.
+- The ITI draws are not saved; recover trial times from the recorded trigger channels.
+
+### Trial timing
+
+ITI = onset to onset: cue to cue, stim to stim, opto pulse to opto pulse.
+
+| Workflow | Fixed time per trial | Random draw (s) | Onset-to-onset ITI |
+|---|---|---|---|
+| Pavlovian | 6.25 s | U(6.25, 11.25) | 12.5-17.5 s, mean 15 |
+| Instrumental | 6.75 s | U(5.75, 10.75) | 12.5-17.5 s, mean 15 |
+| Vibrissae stimulation | 5.25 s | U(7.25, 12.25) | 12.5-17.5 s, mean 15 |
+| Optogenetic stimulation | 5.25 s | U(47.25, 62.25) | 52.5-67.5 s, mean 60 |
+
+Fixed time per trial:
+
+| Workflow | Made up of (s) |
+|---|---|
+| Pavlovian | cue-to-reward 2.00 + reward pulse 0.25 + per-trial delay 2.00 + lick-quiet 2.00 |
+| Instrumental | cue-to-outcome 2.50 + outcome pulse 0.25 + per-trial delay 2.00 + lick-quiet 2.00 |
+| Vibrissae stimulation | per-trial delay 5.00 + stim pulse 0.25 |
+| Optogenetic stimulation | per-trial delay 5.00 + trigger pulse 0.25 |
+
+- Pavlovian and Instrumental wait for 2 s without licking before each cue, so licking during that
+  window lengthens that trial's ITI beyond the range above.
+- **Lick timeout:** if the lick sensor never goes quiet (stuck high, wet spout, mouse holding the
+  spout), the cue fires anyway after 30 s of waiting (Timer under the Lick Timeout note = 32 s, which
+  includes the 2 s per-trial delay). A trial that starts this way has an ITI up to 28 s longer.
+- The first trial uses the delay saved in the workflow (the midpoint of the draw), not a random draw.
+  On a second Start without reloading the workflow, it uses the previous run's last draw instead.
+- Measured in simulation, each trial runs about 0.05 s longer than the figures above (processing time).
+- To change an ITI, edit Lower/Upper in the Random ITI (or Sample ITI) node:
+  draw = target ITI - fixed time.
+
+### Known issue
+
+Occasionally one analog channel never starts: its live graph stays empty and its CSV is empty.
+Check that every graph is moving at the start of a recording; if one is not, stop and press
+Start again. Cause: Bonsai.Arduino 2.9.0 sends the channel-enable commands for all channels at
+once and they can collide. Not fixed yet.
+
+---
+
+# Teensy 4.1 B
+
+## Pins
+
+```
+30 DIGITAL INPUT - ANDOR FRAME COUNTER (1P)        - frameSource = FRAME_1P
+31 DIGITAL INPUT - PRAIRIE VIEW FRAME COUNTER (2P) - frameSource = FRAME_2P
+32 (unused)       - was the simulated-frame jumper to pin 31 in the old opto v1 sketch; frames are
+                    now simulated in software (frameSource = FRAME_SIMULATED), no jumper needed
+33 DIGITAL INPUT - PIEZO A (piezo trigger; driven by Bonsai DIGITAL OUTPUT 33)
+34 DIGITAL INPUT - PIEZO B
+35 DIGITAL INPUT - OPTO LED (start-stim trigger; driven by Bonsai DIGITAL OUTPUT 35)
+36 DIGITAL OUTPUT - TRIGGER OPTO LED
+37 DIGITAL OUTPUT - PMT SHUTTER (Bruker High-Speed Shutter Control Box, "Uncaging" BNC)
+                    EMPIRICAL POLARITY: HIGH = CLOSED (PMTs protected), LOW = OPEN. The vendor
+                    documentation states the opposite -- do not trust it; verified on the rig.
+```
+
+DAC wiring. **To be confirmed:** these lines describe the older MCP4725 build. The current boxes use a
+single MCP4728, which the sketches expect on the default I2C bus (SDA pin 18, SCL pin 19).
+
+```
+16 SCL1 - MCP4725 CHIP A (0x062) TO BD200 (INPUT 1, Pin2) TO PIEZO A (Pin9+, Pin8-)
+17 SDA1 - MCP4725 CHIP A (0x062) TO BD200 (INPUT 1, Pin2) TO PIEZO A (Pin9+, Pin8-)
+18 SCA - MCP4725 CHIP B (0x063) TO BD200 (INPUT 2, Pin3) TO PIEZO B (Pin6+, Pin7-)
+19 SCL - MCP4725 CHIP B (0x063) TO BD200 (INPUT 2, Pin3) TO PIEZO B (Pin6+, Pin7-)
+```
+
+## Firmware: TeensyB_StimParams (piezo + opto combined)
+
+**Not yet run on the rig.** Until it has been checked, the two sketches it combines are in
+`Fallback/`. It does both jobs, so Teensy B does not need re-uploading between experiments.
+
+- Piezo trigger on pin 33, opto trigger on pin 35. Each runs on its own; both can run in one trial.
+- All settings are in the SETTINGS block at the top of the sketch. Nothing is set over serial.
+  The Serial Monitor shows the settings in use, the DAC address, and each trigger as it arrives.
+- Default piezo: channel A, 10 whale pulses, 25 ms long, 25 ms apart (20 Hz for 475 ms), full stroke.
+  Channels B-D off.
+- Piezo amplitude is limited to what the driver accepts. The piezo driver (PiezoDrive BD200) takes
+  0-3 V and multiplies it by 67.7, so 3 V in is about 200 V out, the rated maximum of both the driver
+  and the benders (CTS NAC2228 / NAC2229, 200 V). The DAC's full scale (4095) equals its supply
+  voltage, so on a 5 V supply 4095 would be 5 V into a 3 V input. The sketch therefore caps the
+  amplitude at 3 V: 2457 counts on a 5 V supply (3722 on 3.3 V). The amplitude setting can be left at
+  4095, meaning "as much as the driver takes"; the Serial Monitor shows the value and voltage in use.
+  `dacSupplyVolts` in the SETTINGS block must match the voltage on the MCP4728's VDD pin (set to 5 V;
+  measure it to be sure).
+- For reference on a 5 V supply: 2048 is 2.5 V (about 170 V out), 2457 is 3.0 V (about 200 V),
+  and anything higher is over the driver's input range.
+- With 3 or 4 channels playing whale or ramp shapes at once, the DAC cannot be updated fast enough and
+  the waveforms play slow (the Serial Monitor reports skipped samples). One or two channels, or square
+  waves on any number, are fine.
+- The address scan only checks that a chip answers. It cannot tell an older MCP4725 box from an
+  MCP4728 one; this sketch is for MCP4728 boxes only.
+- Status lines are only printed while a Serial Monitor is open, so printing can never delay a stimulus.
+- Default opto: 1 s at 20 Hz, 5 ms pulses, shutter closed 100 ms before to 100 ms after.
+- The whale pulse is stretched to whatever pulse length is set, so it always returns smoothly to 0.
+  SWGBE cut the shape short for lengths that are not a multiple of 20 ms: at 25 ms it stopped 63%
+  of the way through and dropped from about 70% of peak straight to 0.
+- The opto continuous mode does not pause everything while it runs, so a piezo waveform can play
+  during an opto train.
+- The DAC is an MCP4728. Its I2C address differs between the boxes (0x60 to 0x64), so the sketch
+  scans 0x60-0x67 at start-up and uses the first chip that answers. One sketch for every box.
+- Piezo trigger: no debounce; a rising edge starts the waveform 0.2-0.4 ms later. A trigger that
+  arrives while a waveform is still playing is ignored.
+- In alternating-frame mode, opto pulses stay inside the stim frame: a pulse that would not finish
+  before the next frame is not started, and one still on when a frame starts is cut off.
+- Trigger and frame inputs use the internal pull-downs, so an unplugged cable cannot start a stimulus.
+
+## Fallback sketches (`Fallback/`)
+
+### SWGBE (piezo only)
+
+- Waveforms are set over serial with
+  `<channel,waveform,pulse ms,amplitude,inter-pulse-interval ms,repetitions,baseline ms>`:
+  channel 0-3; waveform 0 = whale, 1 = square, 2 = ramp up, 3 = ramp down, 4 = pyramid;
+  amplitude 0-4095.
+  - Usual setting: `<0,0,25,2048,25,10,0>` (2.5 V to the driver on a 5 V DAC supply)
+  - Do not go above 2457 on a 5 V DAC supply (3 V, the driver's input limit). SWGBE does NOT enforce
+    this; `<0,0,25,4048,25,10,0>` would put 4.9 V into the 3 V input.
+- Same DAC address scan, trigger handling and pull-down as `TeensyB_StimParams`.
+- The trigger no longer waits 50 ms, so waveforms start about 50 ms earlier relative to the trigger
+  than in recordings made with the original SWGBE.
+
+### AlternatingFrameOpto_v2 (opto only)
+
+- Same opto and shutter behavior as `TeensyB_StimParams`, except its continuous mode blocks while
+  the train runs.
+- Mode switches (alternating frames, alternating shutter, frame source) are at the top of the sketch.
+- The older AlternatingFrameOpto v1 (no shutter) was deleted; it is in the git history.
+
+---
+
+# Enclosure screws
+
+- Internal: M3 x 6
+- Front: M3 x 8
+- Fans: M3 x 16
+- Sides: M3 x 16

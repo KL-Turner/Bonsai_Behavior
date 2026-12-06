@@ -64,15 +64,24 @@ bool trigPrev = false; // level the pin had settled at
 uint8_t trigHighCount = 0;
 
 bool findDac(){
+  // Probe each address with a bare I2C address check and start the DAC library once, on the address that
+  // answered. (Calling mcp.begin() for every address on every rescan uses up memory each time and would
+  // crash the Teensy after about 45 minutes with no DAC attached.)
+  Wire.setClock(100000);
   for (uint8_t addr = dacAddrFirst; addr <= dacAddrLast; addr++){
-    if (mcp.begin(addr)){
-      dacAddr = addr;
-      Wire.setClock(1000000); // must be set after mcp.begin or else it doesn't work
-      for (int i = 0; i < 4; i++){
-        lastWritten[i] = -1; // force all four channels to be written to 0
-      }
-      return true;
+    Wire.beginTransmission(addr);
+    if (Wire.endTransmission() != 0){
+      continue; // nothing answered at this address
     }
+    if (!mcp.begin(addr)){
+      continue;
+    }
+    dacAddr = addr;
+    Wire.setClock(1000000); // must be set after mcp.begin or else it doesn't work
+    for (int i = 0; i < 4; i++){
+      lastWritten[i] = -1; // force all four channels to be written to 0
+    }
+    return true;
   }
   return false;
 }
@@ -132,7 +141,7 @@ void loop(){
     if (sinceDacScan >= 1000){
       sinceDacScan = 0;
       dacFound = findDac();
-      if (dacFound){
+      if (dacFound && Serial.dtr()){
         reportDac();
       }
     }

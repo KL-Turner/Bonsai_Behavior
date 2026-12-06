@@ -656,6 +656,41 @@
         <viz:Min>0</viz:Min>
         <viz:Max>1200</viz:Max>
       </Expression>
+      <Expression xsi:type="Annotation">
+        <Name>Outputs Low At End</Name>
+        <Text><![CDATA[When the recording time is up, every trigger and solenoid output is written LOW. Without this, a pulse that was cut off by the end of the recording would leave its pin HIGH (for example the reward valve held open).]]></Text>
+      </Expression>
+      <Expression xsi:type="SubscribeSubject">
+        <Name>Recording Duration</Name>
+      </Expression>
+      <Expression xsi:type="Combinator">
+        <Combinator xsi:type="rx:Delay">
+          <rx:DueTime>PT0.1S</rx:DueTime>
+        </Combinator>
+      </Expression>
+      <Expression xsi:type="Combinator">
+        <Combinator xsi:type="BooleanProperty">
+          <Value>false</Value>
+        </Combinator>
+      </Expression>
+      <Expression xsi:type="Combinator">
+        <Combinator xsi:type="ard:DigitalOutput">
+          <ard:PortName>Teensy 4.1</ard:PortName>
+          <ard:Pin>10</ard:Pin>
+        </Combinator>
+      </Expression>
+      <Expression xsi:type="Combinator">
+        <Combinator xsi:type="ard:DigitalOutput">
+          <ard:PortName>Teensy 4.1</ard:PortName>
+          <ard:Pin>33</ard:Pin>
+        </Combinator>
+      </Expression>
+      <Expression xsi:type="Combinator">
+        <Combinator xsi:type="ard:DigitalOutput">
+          <ard:PortName>Teensy 4.1</ard:PortName>
+          <ard:Pin>26</ard:Pin>
+        </Combinator>
+      </Expression>
     </Nodes>
     <Edges>
       <Edge From="0" To="1" Label="Source1" />
@@ -747,6 +782,12 @@
       <Edge From="94" To="95" Label="Source1" />
       <Edge From="95" To="96" Label="Source1" />
       <Edge From="96" To="97" Label="Source2" />
+      <Edge From="99" To="100" Label="Source1" />
+      <Edge From="100" To="101" Label="Source1" />
+      <Edge From="101" To="102" Label="Source1" />
+      <Edge From="102" To="103" Label="Source1" />
+      <Edge From="103" To="104" Label="Source1" />
+      <Edge From="104" To="105" Label="Source1" />
     </Edges>
   </Workflow>
 </WorkflowBuilder>

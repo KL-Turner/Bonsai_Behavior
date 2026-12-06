@@ -2,10 +2,10 @@
 #
 # Run it by double-clicking Find-Teensys.bat. Example output:
 #
-#   COM5   TEENSY A  -  TeensyA_BehaviorDAQ        Teensy 4.1   serial 12345670   <- use this port in Bonsai
+#   COM5   TEENSY A  -  TeensyA_FirmataDAQ        Teensy 4.1   serial 12345670   <- use this port in Bonsai
 #   COM7   TEENSY B  -  SWGBE                      Teensy 4.1   serial 14567890
 #
-# How it works: each sketch in Arduino/ prints an identity block when its serial port is opened and
+# How it works: each Teensy sketch in this repository prints an identity block when its serial port is opened and
 # nothing talks to it (see TeensyID.h). This script opens each Teensy port, waits for that text, and
 # closes the port again. It sends nothing to the Teensy.
 #

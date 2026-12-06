@@ -1,13 +1,15 @@
 /*
-  TeensyA_BehaviorDAQ - firmware for TEENSY A, the behavior DAQ that Bonsai talks to.
+  TeensyA_FirmataDAQ - firmware for TEENSY A, the behavior DAQ that Bonsai talks to.
 
   Bonsai (CreateArduino node) uses this Teensy for every digital input/output and analog input in the
   behavior workflows. It speaks the Firmata protocol and is derived from the StandardFirmata example
   (credits and license below; LICENSE.txt in this folder). Changes from the stock example:
     - analog inputs are sampled at 1 kHz by default (stock: every 19 ms unless the host asks)
     - identifies itself: open the Arduino Serial Monitor on this port and it prints TEENSY A, the board
-      and its serial number. It only does this when nothing is talking Firmata to it (it waits 2 s for
-      a Firmata command first), so the text never goes to Bonsai.
+      and its serial number. It only does this when nothing is talking Firmata to it (it waits 5 s for
+      a Firmata command first; Bonsai sends its first one after 2 s), so the text stays out of Bonsai.
+    - the sample clock starts when the port is first opened, and a backlog of more than 1 s is dropped
+      rather than replayed, so the rate is 1 kHz from the first sample
 
   The Serial Monitor must be CLOSED before starting Bonsai: a COM port can only be open in one program
   at a time, and Bonsai needs this one.
@@ -779,6 +781,11 @@ void setup() {
   }
 
   systemResetCallback();  // reset to default config
+
+  // Start the sample clock now. setup() waits above until a program first opens the port, which can be
+  // hours after power-on; without this the sampling loop would treat all that time as missed samples and
+  // run flat out (about 8 kHz instead of 1 kHz) until it had "caught up".
+  previousMillis = millis();
 }
 
 /*==============================================================================
@@ -793,14 +800,18 @@ void loop() {
 
   /* STREAMREAD - processing incoming messagse as soon as possible, while still
    * checking digital inputs.  */
+  // Port opened but no Firmata command for 5 s: that is a person with the Serial Monitor, so say who we are.
+  // (Bonsai stays silent for 2 s after opening the port, then sends its commands, so 5 s keeps the text
+  // out of a Bonsai session.) Checked before reading, so bytes already waiting count as the host speaking.
+  bool showIdentity = hostConnection.update(5000);
   while (Firmata.available()) {
     hostConnection.hostSpoke();  // a Firmata host (Bonsai) is talking: stay silent
+    showIdentity = false;
     Firmata.processInput();
   }
 
-  // Port opened but no Firmata command for 2 s: that is a person with the Serial Monitor, so say who we are.
-  if (hostConnection.update(2000)) {
-    printTeensyID("A", "TeensyA_BehaviorDAQ", "Behavior DAQ for Bonsai (Firmata, analog inputs at 1 kHz)");
+  if (showIdentity) {
+    printTeensyID("A", "TeensyA_FirmataDAQ", "Behavior DAQ for Bonsai (Firmata, analog inputs at 1 kHz)");
     Serial.println(" Use THIS COM port in Bonsai (CreateArduino > PortName).");
     Serial.println(" Close this Serial Monitor before starting Bonsai.");
   }
@@ -808,6 +819,11 @@ void loop() {
   // TODO - ensure that Stream buffer doesn't go over 60 bytes
 
   currentMillis = millis();
+  // If sampling has fallen more than a second behind (the USB link stalled), drop the backlog instead of
+  // replaying it as a burst of samples a fraction of a millisecond apart.
+  if (currentMillis - previousMillis > 1000UL + samplingInterval) {
+    previousMillis = currentMillis - samplingInterval - 1;
+  }
   if (currentMillis - previousMillis > samplingInterval) {
     previousMillis += samplingInterval;
     /* ANALOGREAD - do all analogReads() at the configured sampling interval */
