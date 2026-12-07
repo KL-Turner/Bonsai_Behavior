@@ -19,7 +19,7 @@
       <Expression xsi:type="Combinator">
         <Combinator xsi:type="ard:CreateArduino">
           <ard:Name>Teensy 4.1</ard:Name>
-          <ard:PortName>COM5</ard:PortName>
+          <ard:PortName>COM4</ard:PortName>
           <ard:BaudRate>57600</ard:BaudRate>
           <ard:SamplingInterval>1</ard:SamplingInterval>
         </Combinator>

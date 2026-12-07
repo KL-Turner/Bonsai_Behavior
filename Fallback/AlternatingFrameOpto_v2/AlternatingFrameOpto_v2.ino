@@ -177,7 +177,7 @@ void setup() {
 
 void loop() {
   // Identify ourselves when the Serial Monitor is opened, or when asked with a ?.
-  bool showIdentity = hostConnection.update(300);
+  bool showIdentity = hostConnection.update(teensyIdentityWaitMs);
   while (Serial.available() > 0) {
     if (Serial.read() == '?') showIdentity = true;
   }

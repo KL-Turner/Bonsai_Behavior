@@ -8,6 +8,7 @@
     - identifies itself: open the Arduino Serial Monitor on this port and it prints TEENSY A, the board
       and its serial number. It only does this when nothing is talking Firmata to it (it waits 5 s for
       a Firmata command first; Bonsai sends its first one after 2 s), so the text stays out of Bonsai.
+      Sending ? from the Serial Monitor prints it again.
     - the sample clock starts when the port is first opened, and a backlog of more than 1 s is dropped
       rather than replayed, so the rate is 1 kHz from the first sample
 
@@ -46,6 +47,8 @@
 #include "TeensyID.h"
 
 ConnectionWatcher hostConnection;  // notices the serial port being opened
+bool dtrPrev = false;              // port state last time round loop(), to spot it being opened
+bool firmataHostSeen = false;      // a Firmata command byte has arrived since the port was opened
 
 #define I2C_WRITE B00000000
 #define I2C_READ B00001000
@@ -803,17 +806,37 @@ void loop() {
   // Port opened but no Firmata command for 5 s: that is a person with the Serial Monitor, so say who we are.
   // (Bonsai stays silent for 2 s after opening the port, then sends its commands, so 5 s keeps the text
   // out of a Bonsai session.) Checked before reading, so bytes already waiting count as the host speaking.
-  bool showIdentity = hostConnection.update(5000);
+  bool showIdentity = hostConnection.update(teensyIdentityWaitMs);
+
+  // A person can also ask with a ? in the Serial Monitor, like on Teensy B. A ? is only taken as that
+  // request while the port is open with DTR set (the Serial Monitor does that) and no Firmata command
+  // byte (0x80 or above) has arrived since it was opened. Bonsai's first byte is always a command, so
+  // from then on every byte, including a 0x3F inside a Firmata message, goes to Firmata untouched.
+  const bool dtrNow = Serial.dtr();
+  if (dtrNow && !dtrPrev) firmataHostSeen = false;  // port newly opened: nobody has spoken yet
+  dtrPrev = dtrNow;
+  bool identityRequested = false;
+
   while (Firmata.available()) {
+    const int next = Serial.peek();
+    if (next >= 0x80) firmataHostSeen = true;
+    if (dtrNow && !firmataHostSeen && (next == '?' || next == '\r' || next == '\n')) {
+      Serial.read();                             // typed by a person: keep it away from Firmata
+      if (next == '?') identityRequested = true;
+      continue;
+    }
     hostConnection.hostSpoke();  // a Firmata host (Bonsai) is talking: stay silent
     showIdentity = false;
     Firmata.processInput();
   }
+  if (identityRequested && !firmataHostSeen) showIdentity = true;
 
   if (showIdentity) {
     printTeensyID("A", "TeensyA_FirmataDAQ", "Behavior DAQ for Bonsai (Firmata, analog inputs at 1 kHz)");
-    Serial.println(" Use THIS COM port in Bonsai (CreateArduino > PortName).");
-    Serial.println(" Close this Serial Monitor before starting Bonsai.");
+    Serial.println(" Bonsai must use this Teensy's COM port (CreateArduino > PortName).");
+    Serial.println(" To see which COM port that is: close this Serial Monitor and run Tools/Find-Teensys.bat,");
+    Serial.println(" or look under Serial ports in the Arduino IDE's Tools > Port menu.");
+    Serial.println(" Close this Serial Monitor before starting Bonsai. Send ? to show this again.");
   }
 
   // TODO - ensure that Stream buffer doesn't go over 60 bytes

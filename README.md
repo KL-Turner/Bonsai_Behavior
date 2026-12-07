@@ -15,14 +15,20 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
 - Double-click `Tools/Find-Teensys.bat`. It lists every Teensy with its COM port and identity:
 
   ```
-  COM5   TEENSY A  -  TeensyA_FirmataDAQ    Teensy 4.1   serial ...   <- use this port in Bonsai
-  COM7   TEENSY B  -  TeensyB_StimParams    Teensy 4.1   serial ...
+  COM3   TEENSY B  -  TeensyB_StimParams    Teensy 4.1   serial ...
+  COM4   TEENSY A  -  TeensyA_FirmataDAQ    Teensy 4.1   serial ...   <- use this port in Bonsai
   ```
+
+  The **Abdelfattah Bonsai Box** (the reference box) on its lab laptop: Teensy A is **COM4**
+  (serial 16407120) and Teensy B is **COM3** (serial 16406180). The workflows are saved with COM4.
+  Windows assigns COM numbers per PC, so on another computer or after moving USB ports, check with
+  `Find-Teensys.bat` and change the CreateArduino node if needed.
 
   Close Bonsai and the Arduino Serial Monitor first; a port open elsewhere shows as "in use".
 - Or open the Arduino Serial Monitor on a port: every sketch prints TEENSY A or TEENSY B, the sketch
-  name, the board and its serial number each time the monitor is opened. On Teensy B, send `?` to
-  print it again. Teensy A takes 5 s to answer.
+  name, the board and its serial number 5 s after the monitor is opened (also after an upload). On
+  either Teensy, send `?` to print it again at once. The message cannot show the COM port number; the
+  Teensy does not know it. Use `Find-Teensys.bat` or the IDE's Tools > Port menu for that.
 - **Teensy A's Serial Monitor must be closed before starting Bonsai.** A COM port can be open in only
   one program at a time, and Bonsai needs Teensy A's. Teensy B's monitor can stay open, because
   Bonsai never opens that port (Teensy B is driven by TTL lines only).
@@ -80,6 +86,8 @@ solenoid B dark blue, capacitive sensor A light purple (pins 24 and 22), capacit
 - It prints its identity only when the port is opened and no Firmata command arrives for 5 s (a person
   with the Serial Monitor). Bonsai sends its first command 2 s after opening the port, so the text
   stays out of a Bonsai session; if it ever did arrive, Bonsai ignores it.
+- Sending `?` from the Serial Monitor prints the identity again. A `?` is only treated that way until
+  the first Firmata command arrives after the port is opened, so it cannot disturb a Bonsai session.
 - The sample clock starts when the port is first opened after power-on, so the rate is 1 kHz from the
   first sample however long the Teensy has been powered. If the USB link stalls for more than 1 s the
   missed samples are dropped, not sent late in a burst.
@@ -104,7 +112,8 @@ The former ReVolt workflow did not record the rotary encoder (A5).
 
 ### Settings (same in all four workflows)
 
-- COM port: COM5 (CreateArduino node).
+- COM port: COM4 (CreateArduino node), which is Teensy A on the Abdelfattah Bonsai Box. Teensy B
+  (COM3 there) is not opened by Bonsai.
 - Recording duration: 30 min (Timer under Recording Duration). Everything stops when it fires.
 - Sync pulse: one 0.25 s pulse on the sync pin at the start of the recording.
 - Output folder: `Documents\Temp Bonsai Data` of whoever is logged in (built from `%USERPROFILE%`).
@@ -266,13 +275,14 @@ it (they read pin 24) and its Andor start will not fire on pin 11.
 - Piezo A trigger on pin 33, Piezo B trigger on pin 34, opto trigger on pin 35. Each runs on its own;
   any of them can run in one trial.
 - The two piezo triggers are independent: pin 33 plays DAC channel A only and pin 34 plays DAC channel B
-  only, and either can start while the other is still playing. Each DAC channel has a `trigger`
-  setting (33 or 34); channels C and D can be put on either. Channels sharing a trigger start together.
+  only, and either can start while the other is still playing. Each piezo has a `trigger`
+  setting (33 or 34); give both the same pin to make them start together. The sketch drives only DAC
+  channels A and B. Channels C and D are not connected and are held at 0.
   **The independent triggers compile but have not been run on any hardware.**
 - All settings are in the SETTINGS block at the top of the sketch. Nothing is set over serial.
   The Serial Monitor shows the settings in use, the DAC address, and each trigger as it arrives.
 - Default piezo: channel A (trigger 33), 10 whale pulses, 25 ms long, 25 ms apart (20 Hz for 475 ms),
-  full stroke. Channels B-D off, so a trigger on pin 34 does nothing until channel B is switched on.
+  full stroke. Channel B off, so a trigger on pin 34 does nothing until channel B is switched on.
 - Piezo amplitude is limited to what the driver accepts. The piezo driver (PiezoDrive BD200) takes
   0-3 V and multiplies it by 67.7, so 3 V in is about 200 V out, the rated maximum of both the driver
   and the benders (CTS NAC2228 / NAC2229, 200 V). The DAC's full scale (4095) equals its supply
@@ -283,9 +293,8 @@ it (they read pin 24) and its Andor start will not fire on pin 11.
   measure it to be sure).
 - For reference on a 5 V supply: 2048 is 2.5 V (about 170 V out), 2457 is 3.0 V (about 200 V),
   and anything higher is over the driver's input range.
-- With 3 or 4 channels playing whale or ramp shapes at once, the DAC cannot be updated fast enough and
-  the waveforms play slow (the Serial Monitor reports skipped samples). One or two channels, or square
-  waves on any number, are fine.
+- If the DAC cannot be updated fast enough the waveforms play slow and the Serial Monitor reports
+  skipped samples. That happened with 3 or 4 channels at once; the two channels used here are fine.
 - The address scan only checks that a chip answers. It cannot tell an older MCP4725 box from an
   MCP4728 one; this sketch is for MCP4728 boxes only.
 - Status lines are only printed while a Serial Monitor is open, so printing can never delay a stimulus.

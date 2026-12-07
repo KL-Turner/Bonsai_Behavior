@@ -63,6 +63,13 @@ inline void printTeensyID(const char *teensyLabel, const char *sketchName, const
   Serial.println("============================================================");
 }
 
+// How long every sketch waits, after a program opens the serial port, before it prints its identity. It
+// is the same in every sketch so they all behave alike, also right after an upload, when the Serial
+// Monitor needs a moment to reconnect. Teensy A needs the wait: Bonsai sends its first Firmata command
+// 2 s after opening the port, and the text must stay out of a Bonsai session. Find-Teensys.ps1 waits
+// longer than this for an answer, so change the two together.
+const uint32_t teensyIdentityWaitMs = 5000;
+
 // Detects a program opening the USB serial port (Serial Monitor, Bonsai, ...). update() returns true
 // once per connection, waitMs after the port was opened, unless hostSpoke() was called in between.
 class ConnectionWatcher {

@@ -4,7 +4,7 @@
   Independent stimulators, each started by its own TTL trigger from Teensy A (Bonsai):
     - PIEZO A: trigger on pin 33 -> plays the waveform of DAC channel A (MCP4728 on I2C).
     - PIEZO B: trigger on pin 34 -> plays the waveform of DAC channel B.
-               (DAC channels C and D can be assigned to either trigger in the settings.)
+               (DAC channels C and D are not connected to anything and are held at 0.)
     - OPTO:    trigger on pin 35 -> closes the PMT shutter (pin 37), pulses the LED (pin 36), reopens.
   They do not block each other, so any of them can run alone or together in the same trial.
 
@@ -26,13 +26,14 @@
 // ================================================ SETTINGS ===============================================
 
 // ---- Piezo (vibrissae) waveforms -------------------------------------------------------------------------
-// One line per DAC channel (A, B, C, D). Each channel plays when ITS trigger pin goes high:
+// One line per piezo: DAC channel A = Piezo A, DAC channel B = Piezo B. Each plays when ITS trigger pin
+// goes high:
 //
 //   delay -> [ pulse, gap ] x pulses        (no gap after the last pulse)
 //
 //   trigger    which trigger pin starts this channel: 33 (Piezo A trigger) or 34 (Piezo B trigger).
 //              The two triggers are independent: either can start while the other is still playing.
-//              Channels that share a trigger pin start together.
+//              Give both channels the same trigger pin to make them start together.
 //   waveform   WAVE_WHALE (fast rise, slow fall), WAVE_SQUARE, WAVE_RAMP_UP, WAVE_RAMP_DOWN, WAVE_PYRAMID
 //   pulseMs    length of one pulse (ms)
 //   amplitude  peak output in DAC counts, 0-4095 (4095 = the DAC's supply voltage). 0 switches the channel
@@ -54,12 +55,11 @@ struct PiezoSettings {
   int pulses;
   float delayMs;
 };
-constexpr PiezoSettings piezo[4] = {
+constexpr int piezoChannels = 2;   // two piezos; DAC channels C and D are not connected
+constexpr PiezoSettings piezo[piezoChannels] = {
   //  trigger  waveform     pulseMs  amplitude  gapMs  pulses  delayMs
   { 33,        WAVE_WHALE,  25,      4095,      25,    10,     0 },   // DAC channel A = Piezo A
   { 34,        WAVE_SQUARE, 0,       0,         0,     0,      0 },   // DAC channel B = Piezo B (off)
-  { 33,        WAVE_SQUARE, 0,       0,         0,     0,      0 },   // DAC channel C (off)
-  { 34,        WAVE_SQUARE, 0,       0,         0,     0,      0 },   // DAC channel D (off)
 };
 
 // Piezo driver limit. The DAC drives a PiezoDrive BD200, whose signal input range is 0-3 V (gain 67.7, so
@@ -146,7 +146,7 @@ constexpr int piezoAmplitudeLimit = (driverMaxInputVolts >= dacSupplyVolts) ? 40
 static_assert(dacSupplyVolts > 0.0f && driverMaxInputVolts > 0.0f, "piezo voltages must be positive");
 // Every channel's trigger setting must be one of the two trigger pins.
 constexpr bool piezoTriggersValid() {
-  for (int ch = 0; ch < 4; ch++) {
+  for (int ch = 0; ch < piezoChannels; ch++) {
     if (piezo[ch].trigger != piezoTrigPins[0] && piezo[ch].trigger != piezoTrigPins[1]) return false;
   }
   return true;
@@ -239,20 +239,20 @@ volatile uint32_t piezoTicksDue = 0;
 uint32_t piezoTicksSkipped = 0;                  // samples dropped because the DAC was slow to respond
 
 // Settings converted to samples (filled in by setup()).
-bool piezoEnabled[4] = { false, false, false, false };
-uint32_t piezoPulseSamples[4] = { 0, 0, 0, 0 };
-uint32_t piezoGapSamples[4]   = { 0, 0, 0, 0 };
-uint32_t piezoDelaySamples[4] = { 0, 0, 0, 0 };
-uint32_t piezoTotalSamples[4] = { 0, 0, 0, 0 };  // whole sequence for this channel: delay + pulses + gaps
-int piezoAmplitude[4] = { 0, 0, 0, 0 };          // amplitude after limiting to piezoAmplitudeLimit
-int piezoTrigIndex[4] = { 0, 0, 0, 0 };          // which trigger starts each channel: 0 = pin 33, 1 = pin 34
+bool piezoEnabled[piezoChannels] = { false, false };
+uint32_t piezoPulseSamples[piezoChannels] = { 0, 0 };
+uint32_t piezoGapSamples[piezoChannels]   = { 0, 0 };
+uint32_t piezoDelaySamples[piezoChannels] = { 0, 0 };
+uint32_t piezoTotalSamples[piezoChannels] = { 0, 0 };  // whole sequence for this channel: delay + pulses + gaps
+int piezoAmplitude[piezoChannels] = { 0, 0 };          // amplitude after limiting to piezoAmplitudeLimit
+int piezoTrigIndex[piezoChannels] = { 0, 0 };          // which trigger starts each channel: 0 = pin 33, 1 = pin 34
 
 // One playback state per trigger pin (index 0 = pin 33, 1 = pin 34), so the two run independently.
 uint32_t piezoLongestSamples[2] = { 0, 0 };      // length of the longest enabled channel on this trigger
 bool piezoPlaying[2] = { false, false };
 uint32_t piezoSampleIndex[2] = { 0, 0 };         // samples since this trigger
-int piezoValue[4] = { 0, 0, 0, 0 };              // value each channel should be at now
-int piezoWritten[4] = { -1, -1, -1, -1 };        // last value sent to each DAC channel (-1 = nothing sent yet)
+int piezoValue[piezoChannels] = { 0, 0 };        // value each channel should be at now
+int piezoWritten[piezoChannels] = { -1, -1 };    // last value sent to each DAC channel (-1 = nothing sent yet)
 
 // Piezo trigger edge detection, one per trigger pin. The trigger is a clean TTL from Teensy A, so it is not
 // debounced: a rising edge is accepted once the pin reads HIGH on two samples in a row (0.2 to 0.4 ms
@@ -310,7 +310,9 @@ bool findDac() {
     if (!dac.begin(addr)) continue;
     dacAddr = addr;
     Wire.setClock(1000000);                        // fast I2C; must be set AFTER dac.begin or it does not work
-    for (int ch = 0; ch < 4; ch++) piezoWritten[ch] = -1;  // force all four channels to be written
+    for (int ch = 0; ch < piezoChannels; ch++) piezoWritten[ch] = -1;  // force both piezo channels to be written
+    dac.setChannelValue(MCP4728_CHANNEL_C, 0);     // not connected: set to 0 once and leave alone
+    dac.setChannelValue(MCP4728_CHANNEL_D, 0);
     return true;
   }
   return false;
@@ -329,9 +331,10 @@ void printDacStatus() {
 void printIdentity() {
   printTeensyID("B", "TeensyB_StimParams", "Vibrissae piezo waveforms (triggers: pin 33 = A, pin 34 = B) + opto LED and PMT shutter (trigger pin 35)");
   printDacStatus();
-  for (int ch = 0; ch < 4; ch++) {
-    Serial.print(" Piezo channel "); Serial.print((char)('A' + ch));
-    Serial.print(" (trigger pin "); Serial.print(piezo[ch].trigger); Serial.print("): ");
+  for (int ch = 0; ch < piezoChannels; ch++) {
+    Serial.print(" Piezo "); Serial.print((char)('A' + ch));
+    Serial.print(" (DAC channel "); Serial.print((char)('A' + ch));
+    Serial.print(", trigger pin "); Serial.print(piezo[ch].trigger); Serial.print("): ");
     if (!piezoEnabled[ch]) { Serial.println("off"); continue; }
     Serial.print(piezo[ch].pulses); Serial.print(" x "); Serial.print(waveformName(piezo[ch].waveform));
     Serial.print(", "); Serial.print(piezoPulseSamples[ch] * 1000.0 / piezoSampleRateHz); Serial.print(" ms pulse, ");
@@ -375,7 +378,7 @@ void setup() {
   Serial.begin(115200);
 
   // Piezo: convert the settings from ms to samples.
-  for (int ch = 0; ch < 4; ch++) {
+  for (int ch = 0; ch < piezoChannels; ch++) {
     piezoAmplitude[ch]    = constrain(piezo[ch].amplitude, 0, piezoAmplitudeLimit);
     piezoPulseSamples[ch] = (uint32_t)max(0L, lround(piezo[ch].pulseMs / 1000.0 * piezoSampleRateHz));
     piezoGapSamples[ch]   = (uint32_t)max(0L, lround(piezo[ch].gapMs   / 1000.0 * piezoSampleRateHz));
@@ -412,7 +415,7 @@ void setup() {
 
 void loop() {
   // Identify ourselves when the Serial Monitor is opened, or when asked with a ?.
-  bool showIdentity = hostConnection.update(300);
+  bool showIdentity = hostConnection.update(teensyIdentityWaitMs);
   while (Serial.available() > 0) {
     if (Serial.read() == '?') showIdentity = true;
   }
@@ -748,7 +751,7 @@ void drivePiezo() {
   pollPiezoTrigger(1);
 
   // Work out what each channel should be at for this sample. Each channel follows its own trigger.
-  for (int ch = 0; ch < 4; ch++) {
+  for (int ch = 0; ch < piezoChannels; ch++) {
     const int t = piezoTrigIndex[ch];
     piezoValue[ch] = piezoPlaying[t] ? piezoSample(ch, piezoSampleIndex[t]) : 0;
   }
@@ -764,8 +767,8 @@ void drivePiezo() {
   // well inside one sample period. The opto pulse train is serviced between writes so a DAC write (about
   // 40 us) never delays an LED edge by more than that.
   if (dacFound) {
-    const MCP4728_channel_t dacChannel[4] = { MCP4728_CHANNEL_A, MCP4728_CHANNEL_B, MCP4728_CHANNEL_C, MCP4728_CHANNEL_D };
-    for (int ch = 0; ch < 4; ch++) {
+    const MCP4728_channel_t dacChannel[piezoChannels] = { MCP4728_CHANNEL_A, MCP4728_CHANNEL_B };
+    for (int ch = 0; ch < piezoChannels; ch++) {
       if (piezoValue[ch] != piezoWritten[ch]) {
         if (dac.setChannelValue(dacChannel[ch], piezoValue[ch])) {
           piezoWritten[ch] = piezoValue[ch];

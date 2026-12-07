@@ -13,7 +13,7 @@
 # opened here; it is listed as "in use".
 
 $ErrorActionPreference = 'Stop'
-$waitSeconds = 7      # Teensy A waits 5 s before it prints (TeensyA_FirmataDAQ), so allow more than that
+$waitSeconds = 7      # every sketch waits 5 s before it prints (teensyIdentityWaitMs in TeensyID.h), so allow more than that
 
 # Teensy USB serial devices: vendor id 16C0 (PJRC), present right now, with a COM port.
 $devices = @(Get-CimInstance Win32_PnPEntity |

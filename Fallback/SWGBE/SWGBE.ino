@@ -131,7 +131,7 @@ void loop(){
   recvWithStartEndMarkers();
   parseData();
 
-  if (hostConnection.update(300) || idRequested){
+  if (hostConnection.update(teensyIdentityWaitMs) || idRequested){
     idRequested = false;
     printIdentity();
   }
