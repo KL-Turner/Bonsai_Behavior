@@ -45,24 +45,30 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
 ## Pins
 
 ```
-12 DIGITAL INPUT - CAPACITIVE SENSOR A - DIRECT CONNECTION
-11 DIGITAL INPUT - CAPACITIVE SENSOR B - DIRECT CONNECTION
-26 DIGITAL OUTPUT - TRIGGER SOLENOID A - CHANNEL 3
-25 DIGITAL OUTPUT - TRIGGER SOLENOID B - CHANNEL 4
-9 DIGITAL OUTPUT - SYNC ANDOR CAMERA DAQ - CHANNEL 5
-10 DIGITAL OUTPUT - SYNC PRAIRIE VIEW DAQ - CHANNEL 6
+26 DIGITAL OUTPUT - TRIGGER SOLENOID A (REWARD) - CHANNEL 3
+25 DIGITAL OUTPUT - TRIGGER SOLENOID B (FAILURE) - CHANNEL 4
+24 DIGITAL INPUT - CAPACITIVE SENSOR A - DIRECT CONNECTION (the lick input every workflow uses)
+12 DIGITAL INPUT - CAPACITIVE SENSOR B - DIRECT CONNECTION
+11 DIGITAL OUTPUT - ANDOR OR LEICA ACQUISITION START - CHANNEL 6
+10 DIGITAL OUTPUT - PRAIRIE VIEW OR TELEDYNE KINETIX-22 ACQUISITION START - CHANNEL 5
 
 14 ANALOG INPUT (A0) - OPTO LED OUTPUT - CHANNEL 9
-15 ANALOG INPUT (A1) - PRAIRIE VIEW FRAME COUNTER - CHANNEL 1
-16 ANALOG INPUT (A2) - ANDOR FRAME COUNTER - CHANNEL 2
-17 ANALOG INPUT (A3) - SOLENOID A TRIGGER - DIGITAL OUTPUT 26
-18 ANALOG INPUT (A4) - SOLENOID B TRIGGER - DIGITAL OUTPUT 25
+15 ANALOG INPUT (A1) - PRAIRIE VIEW OR TELEDYNE KINETIX-22 FRAME COUNTER - CHANNEL 1
+16 ANALOG INPUT (A2) - ANDOR OR LEICA FRAME COUNTER - CHANNEL 2
+17 ANALOG INPUT (A3) - SOLENOID A (REWARD) TRIGGER - DIGITAL OUTPUT 26
+18 ANALOG INPUT (A4) - SOLENOID B (FAILURE) TRIGGER - DIGITAL OUTPUT 25
 19 ANALOG INPUT (A5) - ROTARY ENCODER - DIRECT CONNECTION
 20 ANALOG INPUT (A6) - PIEZO TRIGGER A - DIGITAL OUTPUT 33
 21 ANALOG INPUT (A7) - PIEZO TRIGGER B - DIGITAL OUTPUT 34
 22 ANALOG INPUT (A8) - CAPACITIVE SENSOR A - DIRECT CONNECTION
 23 ANALOG INPUT (A9) - CAPACITIVE SENSOR B - DIRECT CONNECTION
 ```
+
+This is the wiring of the **downstairs box**, which is the reference. Along the digital edge the wires
+run 26, 25, 24, (3.3V, empty), 12, 11, 10. Wire colours on the reference box: solenoid A dark green,
+solenoid B dark blue, capacitive sensor A light purple (pins 24 and 22), capacitive sensor B brown
+(pins 12 and 23). The upstairs box is wired differently and has to be changed to match; see
+"To do on the other boxes".
 
 ## Firmware: TeensyA_FirmataDAQ (formerly StandardFirmata)
 
@@ -82,16 +88,16 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
 
 ## Bonsai workflow defaults
 
-The four workflows are saved with the **Prairie View (2P)** pins. To run on another rig, change
-these two pins in the workflow:
+There are two boxes. Upstairs: Prairie View (2P) and the Andor 1P camera. Downstairs: the Teledyne
+Kinetix-22 and the Leica FLIM scope. The four workflows are saved with the **Prairie View / Kinetix-22**
+pins. To run on the Andor or the Leica, change these two pins in the workflow:
 
-| Rig | Sync output (Sync Recording, both DigitalOutput nodes) | Frame counter (AnalogInput) |
+| Rig | Acquisition start (Sync Recording, both DigitalOutput nodes, and Outputs Low At End) | Frame counter (AnalogInput) |
 |---|---|---|
-| Prairie View (default in all workflows) | 10 | A1 |
-| Andor (1P) | 9 | A2 |
-| ReVolt | 10 | A2 |
+| Prairie View / Kinetix-22 (default in all workflows) | 10 (Channel 5) | A1 (Channel 1) |
+| Andor / Leica | 11 (Channel 6) | A2 (Channel 2) |
 
-All other pins are the same on every rig: lick input 12, cue/piezo trigger 33, opto trigger 35,
+All other pins are the same on every rig: lick input 24, cue/piezo trigger 33, opto trigger 35,
 reward solenoid 26, failure solenoid 25, opto LED A0, solenoid A A3, solenoid B A4,
 rotary encoder A5, piezo trigger A6, capacitive sensor A8.
 The former ReVolt workflow did not record the rotary encoder (A5).
@@ -201,7 +207,7 @@ once and they can collide. Not fixed yet.
 32 (unused)       - was the simulated-frame jumper to pin 31 in the old opto v1 sketch; frames are
                     now simulated in software (frameSource = FRAME_SIMULATED), no jumper needed
 33 DIGITAL INPUT - PIEZO A (piezo trigger; driven by Bonsai DIGITAL OUTPUT 33)
-34 DIGITAL INPUT - PIEZO B
+34 DIGITAL INPUT - PIEZO B (piezo trigger; Bonsai DIGITAL OUTPUT 34, not used by any workflow yet)
 35 DIGITAL INPUT - OPTO LED (start-stim trigger; driven by Bonsai DIGITAL OUTPUT 35)
 36 DIGITAL OUTPUT - TRIGGER OPTO LED
 37 DIGITAL OUTPUT - PMT SHUTTER (Bruker High-Speed Shutter Control Box, "Uncaging" BNC)
@@ -219,16 +225,54 @@ single MCP4728, which the sketches expect on the default I2C bus (SDA pin 18, SC
 19 SCL - MCP4725 CHIP B (0x063) TO BD200 (INPUT 2, Pin3) TO PIEZO B (Pin6+, Pin7-)
 ```
 
+Piezo outputs on the box:
+
+```
+CHANNEL 7 - PIEZO A - DAC CHANNEL A - trigger pin 33 (the one every workflow uses)
+CHANNEL 8 - PIEZO B - DAC CHANNEL B - trigger pin 34 - physically wired, not currently used
+```
+
+- Piezo A used to be on Channel 8 and Piezo B on Channel 7. Only the box cables after the piezo
+  driver board were swapped; no code, pin or DAC channel changed.
+- Piezo B runs over the same cables from Teensy B to the DAC, then the other half of the piezo
+  driver board. To use it, give DAC channel B an amplitude and pulses in the piezo settings of
+  `TeensyB_StimParams` and send its trigger on pin 34.
+- Trigger pin 34 (Piezo B) is physically wired. It is believed to go to Teensy A pin 21 (A7) for DAQ
+  recording; not verified. No workflow sends a trigger on 34 or records A7.
+
+### To do on the other boxes
+
+The box documented here has had two cable swaps that the other boxes still need, so that every box
+matches this README:
+
+- [ ] Swap Channel 1 and Channel 9 (frame counter and opto LED).
+- [ ] Swap Channel 7 and Channel 8 (Piezo A and Piezo B, the box cables after the piezo driver board).
+
+The upstairs box (Prairie View / Andor) also has its Teensy A lick and start wires on different pins
+from the reference box. As found: brown on 12 and 22 (A8), light purple on 11 and 23 (A9), start
+wires on 10 and 9, pin 24 empty. Until it is rewired, the current workflows will not detect licks on
+it (they read pin 24) and its Andor start will not fire on pin 11.
+
+- [ ] Capacitive sensor A (light purple): state wire to pin 24, analog wire to pin 22 (A8).
+- [ ] Capacitive sensor B (brown): state wire stays on pin 12, analog wire to pin 23 (A9).
+- [ ] Start wires: Channel 6 to pin 11, Channel 5 to pin 10 (check which is which first).
+- [ ] Check the sensor A / B connector labels match the wires afterwards.
+
 ## Firmware: TeensyB_StimParams (piezo + opto combined)
 
 **Not yet run on the rig.** Until it has been checked, the two sketches it combines are in
 `Fallback/`. It does both jobs, so Teensy B does not need re-uploading between experiments.
 
-- Piezo trigger on pin 33, opto trigger on pin 35. Each runs on its own; both can run in one trial.
+- Piezo A trigger on pin 33, Piezo B trigger on pin 34, opto trigger on pin 35. Each runs on its own;
+  any of them can run in one trial.
+- The two piezo triggers are independent: pin 33 plays DAC channel A only and pin 34 plays DAC channel B
+  only, and either can start while the other is still playing. Each DAC channel has a `trigger`
+  setting (33 or 34); channels C and D can be put on either. Channels sharing a trigger start together.
+  **The independent triggers compile but have not been run on any hardware.**
 - All settings are in the SETTINGS block at the top of the sketch. Nothing is set over serial.
   The Serial Monitor shows the settings in use, the DAC address, and each trigger as it arrives.
-- Default piezo: channel A, 10 whale pulses, 25 ms long, 25 ms apart (20 Hz for 475 ms), full stroke.
-  Channels B-D off.
+- Default piezo: channel A (trigger 33), 10 whale pulses, 25 ms long, 25 ms apart (20 Hz for 475 ms),
+  full stroke. Channels B-D off, so a trigger on pin 34 does nothing until channel B is switched on.
 - Piezo amplitude is limited to what the driver accepts. The piezo driver (PiezoDrive BD200) takes
   0-3 V and multiplies it by 67.7, so 3 V in is about 200 V out, the rated maximum of both the driver
   and the benders (CTS NAC2228 / NAC2229, 200 V). The DAC's full scale (4095) equals its supply
@@ -253,8 +297,8 @@ single MCP4728, which the sketches expect on the default I2C bus (SDA pin 18, SC
   during an opto train.
 - The DAC is an MCP4728. Its I2C address differs between the boxes (0x60 to 0x64), so the sketch
   scans 0x60-0x67 at start-up and uses the first chip that answers. One sketch for every box.
-- Piezo trigger: no debounce; a rising edge starts the waveform 0.2-0.4 ms later. A trigger that
-  arrives while a waveform is still playing is ignored.
+- Piezo triggers: no debounce; a rising edge starts the waveform 0.2-0.4 ms later. A trigger that
+  arrives while its own waveform is still playing is ignored; the other trigger is unaffected.
 - In alternating-frame mode, opto pulses stay inside the stim frame: a pulse that would not finish
   before the next frame is not started, and one still on when a frame starts is cut off.
 - Trigger and frame inputs use the internal pull-downs, so an unplugged cable cannot start a stimulus.

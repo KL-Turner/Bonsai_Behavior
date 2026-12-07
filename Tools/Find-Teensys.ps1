@@ -13,7 +13,7 @@
 # opened here; it is listed as "in use".
 
 $ErrorActionPreference = 'Stop'
-$waitSeconds = 4      # Teensy A waits 2 s before it prints, so allow a little more than that
+$waitSeconds = 7      # Teensy A waits 5 s before it prints (TeensyA_FirmataDAQ), so allow more than that
 
 # Teensy USB serial devices: vendor id 16C0 (PJRC), present right now, with a COM port.
 $devices = @(Get-CimInstance Win32_PnPEntity |
@@ -27,7 +27,18 @@ if ($devices.Count -eq 0) {
 $rows = foreach ($dev in $devices) {
     $null = $dev.Name -match '\((COM\d+)\)'
     $port = $Matches[1]
-    $usbSerial = ($dev.PNPDeviceID -split '\\')[-1]
+    # USB serial number. The COM port is one interface (&MI_00) of a composite USB device, and only the
+    # parent device's ID ends in the serial number, so look the parent up in that case.
+    $usbId = $dev.PNPDeviceID
+    if ($usbId -match '&MI_\d+') {
+        try {
+            $parent = (Get-PnpDeviceProperty -InstanceId $usbId -KeyName DEVPKEY_Device_Parent -ErrorAction Stop).Data
+            if ($parent) { $usbId = $parent }
+        }
+        catch { }
+    }
+    $usbSerial = ($usbId -split '\\')[-1]
+    if ($usbSerial -notmatch '^\d+$') { $usbSerial = '?' }
 
     $text = ''
     $status = ''
@@ -57,6 +68,8 @@ $rows = foreach ($dev in $devices) {
     $who = ''; $board = ''
     if ($text -match 'TEENSY\s+(\S+)\s+-\s+(.+)') { $who = 'TEENSY ' + $Matches[1] + '  -  ' + $Matches[2].Trim() }
     if ($text -match 'Board:\s+(.+?)\s{2,}Serial number:') { $board = $Matches[1].Trim() }
+    # The serial number the sketch itself reports is the most reliable one; use it when we have it.
+    if ($text -match 'Serial number:\s+(\d+)') { $usbSerial = $Matches[1] }
     if (-not $who -and -not $status) {
         $status = 'no identity received - this Teensy is running an older sketch, or one not from this repository'
     }
