@@ -44,6 +44,15 @@
 #include <Servo.h>
 #include <Wire.h>
 #include <Firmata.h>
+
+// This board is a Teensy 4.1, so Firmata must use the Teensy 4.1 pin map (55 pins, A0-A17). The stock
+// Firmata library falls back to the Teensy 4.0 map (40 pins, A0-A13) unless its Boards.h is patched.
+// The define has to be in the library, not here: the library sizes its own arrays from the pin count,
+// so defining TEENSY41 only in this sketch would give the sketch and the library different sizes.
+// See "Arduino setup on a new PC" in README.md for the patch.
+#if !defined(TEENSY41) || TOTAL_PINS != 55
+#error "Firmata is not using the Teensy 4.1 pin map. Select Tools > Board > Teensy 4.1 and patch Boards.h in the Firmata library (see README.md, Arduino setup on a new PC)."
+#endif
 #include "TeensyID.h"
 
 ConnectionWatcher hostConnection;  // notices the serial port being opened

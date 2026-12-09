@@ -41,7 +41,20 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
   `https://www.pjrc.com/teensy/package_teensy_index.json`, then Boards Manager > install "Teensy".
 - Library Manager: "Adafruit MCP4728" (accept "install all" so Adafruit BusIO comes with it). Needed
   for `TeensyB_StimParams` and `SWGBE`.
-- Firmata, Servo, Wire and IntervalTimer come with the Teensy package; nothing to install.
+- Library Manager: "Firmata" (2.5.9 tested). Needed for `TeensyA_FirmataDAQ`; the Teensy package (1.62)
+  does not include it. Servo, Wire and IntervalTimer come with the Teensy package.
+- Patch the Firmata library once per PC so it uses the Teensy 4.1 pin map. Open
+  `Documents\Arduino\libraries\Firmata\Boards.h`, find the line `#elif defined(__IMXRT1062__)` under
+  "Teensy 4.0 and Teensy 4.1", and add these three lines directly below it:
+
+  ```
+  #if !defined(TEENSY40) && !defined(TEENSY41) && defined(ARDUINO_TEENSY41)
+    #define TEENSY41
+  #endif
+  ```
+
+  Without it the library assumes a Teensy 4.0 and `TeensyA_FirmataDAQ` stops with a build error that
+  says so. Updating or reinstalling the Firmata library removes the patch; add it again.
 - Tools > Board > Teensy 4.1, Tools > USB Type > Serial.
 - The Arduino IDE is only needed to change the firmware. A box whose Teensys are already
   programmed runs without it.
@@ -109,8 +122,10 @@ solenoid B dark blue, capacitive sensor A light purple (pins 24 and 22), capacit
 - The sample clock starts when the port is first opened after power-on, so the rate is 1 kHz from the
   first sample however long the Teensy has been powered. If the USB link stalls for more than 1 s the
   missed samples are dropped, not sent late in a burst.
-- The Firmata library treats the board as a Teensy 4.0 (40 pins, A0-A13). Every pin used here is in
-  that range; pins 40 and up are not available through Firmata.
+- It is built with the Teensy 4.1 pin map (55 pins, A0-A17), which needs the Firmata library patch in
+  "Arduino setup on a new PC"; the sketch refuses to build without it. Firmware built before that
+  patch used the Teensy 4.0 map (40 pins, A0-A13). Pins 0-27 are the same in both, and every pin used
+  here is in that range, so a Teensy still running the older build works with the workflows as is.
 
 ## Bonsai workflow defaults
 
