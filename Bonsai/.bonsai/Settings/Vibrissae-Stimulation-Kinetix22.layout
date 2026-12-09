@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <VisualizerLayout Version="2.9.3">
-  <WindowSettings Index="32">
+  <WindowSettings Index="35">
     <Location>
       <X>200</X>
       <Y>124</Y>
@@ -14,7 +14,7 @@
       <IplImageVisualizer />
     </VisualizerSettings>
   </WindowSettings>
-  <WindowSettings Index="47">
+  <WindowSettings Index="53">
     <Location>
       <X>789</X>
       <Y>35</Y>
@@ -33,7 +33,7 @@
       </RollingGraphVisualizer>
     </VisualizerSettings>
   </WindowSettings>
-  <WindowSettings Index="57">
+  <WindowSettings Index="61">
     <Location>
       <X>788</X>
       <Y>476</Y>
@@ -52,7 +52,7 @@
       </RollingGraphVisualizer>
     </VisualizerSettings>
   </WindowSettings>
-  <WindowSettings Index="67">
+  <WindowSettings Index="72">
     <Location>
       <X>789</X>
       <Y>254</Y>

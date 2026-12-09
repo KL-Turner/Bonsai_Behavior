@@ -4,7 +4,7 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
 
 | Folder | What is in it |
 |---|---|
-| `Bonsai/` | The four workflows: `Pavlovian-Conditioning`, `Instrumental-Conditioning`, `Vibrissae-Stimulation`, `Optogenetic-Stimulation` |
+| `Bonsai/` | The four workflows: `Pavlovian-Conditioning`, `Instrumental-Conditioning`, `Vibrissae-Stimulation`, `Optogenetic-Stimulation`, plus two rig copies of the vibrissae workflow: `Vibrissae-Stimulation-Kinetix22` and `Vibrissae-Stimulation-Leica` |
 | `TeensyA_FirmataDAQ/` | Firmware for **Teensy A**, the behavior DAQ that Bonsai talks to |
 | `TeensyB_StimParams/` | Firmware for **Teensy B**: vibrissae piezo waveforms + opto LED and PMT shutter |
 | `Tools/` | `Find-Teensys.bat`: lists which COM port is which Teensy |
@@ -43,6 +43,24 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
   for `TeensyB_StimParams` and `SWGBE`.
 - Firmata, Servo, Wire and IntervalTimer come with the Teensy package; nothing to install.
 - Tools > Board > Teensy 4.1, Tools > USB Type > Serial.
+- The Arduino IDE is only needed to change the firmware. A box whose Teensys are already
+  programmed runs without it.
+
+## Bonsai setup on a new PC
+
+- Install Bonsai 2.9.3 (bonsai-rx.org). In Tools > Manage Packages install: Bonsai - Starter Pack,
+  Bonsai - Arduino Library (2.9.0), Bonsai - Numerics Library (0.10.0), Bonsai - PointGrey Library
+  (2.4.1). These are the versions the workflows were last run with.
+- Do not press "Update All" in the package manager. It also updates shared libraries (OpenTK and
+  others) past what Bonsai 2.9.3 can load, and Bonsai then fails to open workflows.
+- Behavior camera: install the FlyCapture2 SDK (x64) and add its `bin64` folder to the PATH.
+  The camera keeps its own settings (30 fps, embedded frame counter and timestamp) in memory
+  channel 1, so they come with the camera.
+- Clone this repository, plug in the box, and run `Tools/Find-Teensys.bat`. Windows gives the
+  Teensys different COM numbers on each PC: open each workflow you use and set the CreateArduino
+  node's PortName to the port listed for TEENSY A.
+- Data is written to `Documents\Temp Bonsai Data` of the logged-in user; nothing to configure.
+  (Saved workflows may show another PC's path in the file-name fields; it is replaced at start.)
 
 ---
 
@@ -54,7 +72,7 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
 26 DIGITAL OUTPUT - TRIGGER SOLENOID A (REWARD) - CHANNEL 3
 25 DIGITAL OUTPUT - TRIGGER SOLENOID B (FAILURE) - CHANNEL 4
 24 DIGITAL INPUT - CAPACITIVE SENSOR A - DIRECT CONNECTION (the lick input every workflow uses)
-12 DIGITAL INPUT - CAPACITIVE SENSOR B - DIRECT CONNECTION
+11 DIGITAL INPUT - CAPACITIVE SENSOR B - DIRECT CONNECTION
 10 DIGITAL OUTPUT - ANDOR OR LEICA ACQUISITION START - CHANNEL 6
  9 DIGITAL OUTPUT - PRAIRIE VIEW OR TELEDYNE KINETIX-22 ACQUISITION START - CHANNEL 5
 
@@ -71,9 +89,9 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
 ```
 
 This is the wiring of the **downstairs box**, which is the reference. Along the digital edge the wires
-run 26, 25, 24, (3.3V, empty), 12, (11, empty), 10, 9. Wire colours on the reference box: solenoid A dark green,
+run 26, 25, 24, (3.3V, empty), (12, empty), 11, 10, 9. Wire colours on the reference box: solenoid A dark green,
 solenoid B dark blue, capacitive sensor A light purple (pins 24 and 22), capacitive sensor B brown
-(pins 12 and 23). The upstairs box is wired differently and has to be changed to match; see
+(pins 11 and 23). The upstairs box is wired differently and has to be changed to match; see
 "To do on the other boxes".
 
 ## Firmware: TeensyA_FirmataDAQ (formerly StandardFirmata)
@@ -116,6 +134,13 @@ The former ReVolt workflow did not record the rotary encoder (A5).
   (COM3 there) is not opened by Bonsai.
 - Recording duration: 30 min (Timer under Recording Duration). Everything stops when it fires.
 - Sync pulse: one 0.25 s pulse on the sync pin at the start of the recording.
+  In `Vibrissae-Stimulation-Kinetix22` the pulse is sent 1 s after the frame counter channel has
+  started recording (Sync Recording row: Analog Recording Started > Take > Delay), so the camera's
+  start shows up in `FrameCounter-.csv` as a low-to-high edge about 1 s into the file. The Kinetix
+  frame line is low when idle and high while acquiring; the gaps between frames are too short to
+  see at 1 kHz. Without the delay the camera starts about 0.5 s before the analog recording and
+  its start is not recorded. Make the Bonsai recording a few seconds longer than the camera
+  acquisition to capture the end edge as well.
 - Output folder: `Documents\Temp Bonsai Data` of whoever is logged in (built from `%USERPROFILE%`).
   The folder is created if missing. Every file name gets a timestamp suffix.
 - Behavior camera: FlyCapture (Point Grey). Needs the FlyCapture2 SDK (x64) installed, with its
@@ -201,8 +226,18 @@ Fixed time per trial:
 
 Occasionally one analog channel never starts: its live graph stays empty and its CSV is empty.
 Check that every graph is moving at the start of a recording; if one is not, stop and press
-Start again. Cause: Bonsai.Arduino 2.9.0 sends the channel-enable commands for all channels at
-once and they can collide. Not fixed yet.
+Start again. The same fault can instead stop the workflow at start with "Index was outside the
+bounds of the array" on the highest analog pin (the piezo channel, A6), typically on the first run
+after opening Bonsai; pressing Start again works. Cause: Bonsai.Arduino 2.9.0 sends the
+channel-enable commands for all channels at once, from separate threads, and they can collide.
+
+Fixed in `Vibrissae-Stimulation-Kinetix22` only: its analog channels start one after another
+(piezo, then force sensor, then frame counter, each through a SubscribeWhen node that waits for the
+first sample of the channel before it). The other workflows still start all channels at once.
+
+When adding or removing nodes by editing a `.bonsai` file by hand, the node numbers in the matching
+`.bonsai/Settings/*.layout` file (visualizer windows) have to be renumbered too, or Bonsai offers to
+delete the layout.
 
 ---
 
@@ -263,7 +298,7 @@ reference box. As found: brown on 12 and 22 (A8), light purple on 11 and 23 (A9)
 (they read pin 24). Its start wires are already on pins 10 and 9, the same pins as the reference box.
 
 - [ ] Capacitive sensor A (light purple): state wire to pin 24, analog wire to pin 22 (A8).
-- [ ] Capacitive sensor B (brown): state wire stays on pin 12, analog wire to pin 23 (A9).
+- [ ] Capacitive sensor B (brown): state wire to pin 11, analog wire to pin 23 (A9).
 - [ ] Start wires: confirm Channel 6 is on pin 10 and Channel 5 on pin 9; swap the two if reversed.
 - [ ] Check the sensor A / B connector labels match the wires afterwards.
 

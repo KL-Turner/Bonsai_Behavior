@@ -255,7 +255,7 @@
         </Combinator>
       </Expression>
       <Expression xsi:type="Format">
-        <Format>{0}\Documents\Temp Bonsai Data\RotaryEncoder-.csv</Format>
+        <Format>{0}\Documents\Temp Bonsai Data\ForceSensor-.csv</Format>
         <Selector>it</Selector>
       </Expression>
       <Expression xsi:type="PropertyMapping">
@@ -264,7 +264,7 @@
         </PropertyMappings>
       </Expression>
       <Expression xsi:type="io:CsvWriter">
-        <io:FileName>C:\Users\moorelabptop\Documents\Temp Bonsai Data\RotaryEncoder-.csv</io:FileName>
+        <io:FileName>C:\Users\moorelabptop\Documents\Temp Bonsai Data\ForceSensor-.csv</io:FileName>
         <io:Append>false</io:Append>
         <io:Overwrite>false</io:Overwrite>
         <io:Suffix>Timestamp</io:Suffix>
