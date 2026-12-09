@@ -55,8 +55,8 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
 25 DIGITAL OUTPUT - TRIGGER SOLENOID B (FAILURE) - CHANNEL 4
 24 DIGITAL INPUT - CAPACITIVE SENSOR A - DIRECT CONNECTION (the lick input every workflow uses)
 12 DIGITAL INPUT - CAPACITIVE SENSOR B - DIRECT CONNECTION
-11 DIGITAL OUTPUT - ANDOR OR LEICA ACQUISITION START - CHANNEL 6
-10 DIGITAL OUTPUT - PRAIRIE VIEW OR TELEDYNE KINETIX-22 ACQUISITION START - CHANNEL 5
+10 DIGITAL OUTPUT - ANDOR OR LEICA ACQUISITION START - CHANNEL 6
+ 9 DIGITAL OUTPUT - PRAIRIE VIEW OR TELEDYNE KINETIX-22 ACQUISITION START - CHANNEL 5
 
 14 ANALOG INPUT (A0) - OPTO LED OUTPUT - CHANNEL 9
 15 ANALOG INPUT (A1) - PRAIRIE VIEW OR TELEDYNE KINETIX-22 FRAME COUNTER - CHANNEL 1
@@ -71,7 +71,7 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
 ```
 
 This is the wiring of the **downstairs box**, which is the reference. Along the digital edge the wires
-run 26, 25, 24, (3.3V, empty), 12, 11, 10. Wire colours on the reference box: solenoid A dark green,
+run 26, 25, 24, (3.3V, empty), 12, (11, empty), 10, 9. Wire colours on the reference box: solenoid A dark green,
 solenoid B dark blue, capacitive sensor A light purple (pins 24 and 22), capacitive sensor B brown
 (pins 12 and 23). The upstairs box is wired differently and has to be changed to match; see
 "To do on the other boxes".
@@ -102,8 +102,8 @@ pins. To run on the Andor or the Leica, change these two pins in the workflow:
 
 | Rig | Acquisition start (Sync Recording, both DigitalOutput nodes, and Outputs Low At End) | Frame counter (AnalogInput) |
 |---|---|---|
-| Prairie View / Kinetix-22 (default in all workflows) | 10 (Channel 5) | A1 (Channel 1) |
-| Andor / Leica | 11 (Channel 6) | A2 (Channel 2) |
+| Prairie View / Kinetix-22 (default in all workflows) | 9 (Channel 5) | A1 (Channel 1) |
+| Andor / Leica | 10 (Channel 6) | A2 (Channel 2) |
 
 All other pins are the same on every rig: lick input 24, cue/piezo trigger 33, opto trigger 35,
 reward solenoid 26, failure solenoid 25, opto LED A0, solenoid A A3, solenoid B A4,
@@ -257,14 +257,14 @@ matches this README:
 - [ ] Swap Channel 1 and Channel 9 (frame counter and opto LED).
 - [ ] Swap Channel 7 and Channel 8 (Piezo A and Piezo B, the box cables after the piezo driver board).
 
-The upstairs box (Prairie View / Andor) also has its Teensy A lick and start wires on different pins
-from the reference box. As found: brown on 12 and 22 (A8), light purple on 11 and 23 (A9), start
-wires on 10 and 9, pin 24 empty. Until it is rewired, the current workflows will not detect licks on
-it (they read pin 24) and its Andor start will not fire on pin 11.
+The upstairs box (Prairie View / Andor) also has its Teensy A lick wires on different pins from the
+reference box. As found: brown on 12 and 22 (A8), light purple on 11 and 23 (A9), start wires on
+10 and 9, pin 24 empty. Until it is rewired, the current workflows will not detect licks on it
+(they read pin 24). Its start wires are already on pins 10 and 9, the same pins as the reference box.
 
 - [ ] Capacitive sensor A (light purple): state wire to pin 24, analog wire to pin 22 (A8).
 - [ ] Capacitive sensor B (brown): state wire stays on pin 12, analog wire to pin 23 (A9).
-- [ ] Start wires: Channel 6 to pin 11, Channel 5 to pin 10 (check which is which first).
+- [ ] Start wires: confirm Channel 6 is on pin 10 and Channel 5 on pin 9; swap the two if reversed.
 - [ ] Check the sensor A / B connector labels match the wires afterwards.
 
 ## Firmware: TeensyB_StimParams (piezo + opto combined)

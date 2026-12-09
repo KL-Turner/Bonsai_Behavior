@@ -48,7 +48,7 @@
       <Expression xsi:type="Combinator">
         <Combinator xsi:type="ard:DigitalOutput">
           <ard:PortName>Teensy 4.1</ard:PortName>
-          <ard:Pin>10</ard:Pin>
+          <ard:Pin>9</ard:Pin>
         </Combinator>
       </Expression>
       <Expression xsi:type="Combinator">
@@ -64,7 +64,7 @@
       <Expression xsi:type="Combinator">
         <Combinator xsi:type="ard:DigitalOutput">
           <ard:PortName>Teensy 4.1</ard:PortName>
-          <ard:Pin>10</ard:Pin>
+          <ard:Pin>9</ard:Pin>
         </Combinator>
       </Expression>
       <Expression xsi:type="Annotation">
@@ -397,7 +397,7 @@
       <Expression xsi:type="Combinator">
         <Combinator xsi:type="ard:DigitalOutput">
           <ard:PortName>Teensy 4.1</ard:PortName>
-          <ard:Pin>10</ard:Pin>
+          <ard:Pin>9</ard:Pin>
         </Combinator>
       </Expression>
       <Expression xsi:type="Combinator">
