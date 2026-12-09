@@ -133,14 +133,16 @@ The former ReVolt workflow did not record the rotary encoder (A5).
 - COM port: COM4 (CreateArduino node), which is Teensy A on the Abdelfattah Bonsai Box. Teensy B
   (COM3 there) is not opened by Bonsai.
 - Recording duration: 30 min (Timer under Recording Duration). Everything stops when it fires.
-- Sync pulse: one 0.25 s pulse on the sync pin at the start of the recording.
-  In `Vibrissae-Stimulation-Kinetix22` the pulse is sent 1 s after the frame counter channel has
-  started recording (Sync Recording row: Analog Recording Started > Take > Delay), so the camera's
-  start shows up in `FrameCounter-.csv` as a low-to-high edge about 1 s into the file. The Kinetix
-  frame line is low when idle and high while acquiring; the gaps between frames are too short to
-  see at 1 kHz. Without the delay the camera starts about 0.5 s before the analog recording and
-  its start is not recorded. Make the Bonsai recording a few seconds longer than the camera
-  acquisition to capture the end edge as well.
+- Sync pulse: one 0.25 s pulse on the sync pin, sent 1 s after the frame counter channel has
+  started recording (Sync Recording row: Analog Recording Started > Take > Delay; change the Delay
+  to change the 1 s). The scope or camera start therefore shows up in `FrameCounter-.csv` about
+  1 s into the file. Without the delay the Kinetix started about 0.5 s before the analog recording
+  and its start was not recorded. The Kinetix frame line is low when idle and high while
+  acquiring; the gaps between frames are too short to see at 1 kHz, so only the start and end
+  edges are usable. Make the Bonsai recording a few seconds longer than the camera acquisition to
+  capture the end edge as well.
+  Tested on the rig in `Vibrissae-Stimulation-Kinetix22` only (2026-12-09); the other five
+  workflows have the same change but have not been run with it yet.
 - Output folder: `Documents\Temp Bonsai Data` of whoever is logged in (built from `%USERPROFILE%`).
   The folder is created if missing. Every file name gets a timestamp suffix.
 - Behavior camera: FlyCapture (Point Grey). Needs the FlyCapture2 SDK (x64) installed, with its
@@ -231,9 +233,12 @@ bounds of the array" on the highest analog pin (the piezo channel, A6), typicall
 after opening Bonsai; pressing Start again works. Cause: Bonsai.Arduino 2.9.0 sends the
 channel-enable commands for all channels at once, from separate threads, and they can collide.
 
-Fixed in `Vibrissae-Stimulation-Kinetix22` only: its analog channels start one after another
-(piezo, then force sensor, then frame counter, each through a SubscribeWhen node that waits for the
-first sample of the channel before it). The other workflows still start all channels at once.
+Fix, in all six workflows: the analog channels start one after another, highest pin first and the
+frame counter last, each through a SubscribeWhen node that waits for the first sample of the
+channel before it. Tested on the rig in `Vibrissae-Stimulation-Kinetix22` only (2026-12-09); the
+other five have not been run with it yet. The lick input (DigitalInput, Pavlovian and
+Instrumental) and the output pins are not part of the chain, so check every graph is moving at
+the start of a recording as before.
 
 When adding or removing nodes by editing a `.bonsai` file by hand, the node numbers in the matching
 `.bonsai/Settings/*.layout` file (visualizer windows) have to be renumbered too, or Bonsai offers to

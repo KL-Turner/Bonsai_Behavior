@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <VisualizerLayout Version="2.9.3">
-  <WindowSettings Index="63">
+  <WindowSettings Index="72">
     <Location>
       <X>930</X>
       <Y>374</Y>
@@ -19,7 +19,7 @@
       </RollingGraphVisualizer>
     </VisualizerSettings>
   </WindowSettings>
-  <WindowSettings Index="73">
+  <WindowSettings Index="80">
     <Location>
       <X>1336</X>
       <Y>375</Y>
@@ -38,7 +38,7 @@
       </RollingGraphVisualizer>
     </VisualizerSettings>
   </WindowSettings>
-  <WindowSettings Index="83">
+  <WindowSettings Index="88">
     <Location>
       <X>1336</X>
       <Y>101</Y>
@@ -57,7 +57,7 @@
       </RollingGraphVisualizer>
     </VisualizerSettings>
   </WindowSettings>
-  <WindowSettings Index="93">
+  <WindowSettings Index="102">
     <Location>
       <X>1335</X>
       <Y>651</Y>
@@ -76,7 +76,7 @@
       </RollingGraphVisualizer>
     </VisualizerSettings>
   </WindowSettings>
-  <WindowSettings Index="103">
+  <WindowSettings Index="110">
     <Location>
       <X>1335</X>
       <Y>793</Y>
@@ -95,7 +95,7 @@
       </RollingGraphVisualizer>
     </VisualizerSettings>
   </WindowSettings>
-  <WindowSettings Index="113">
+  <WindowSettings Index="121">
     <Location>
       <X>929</X>
       <Y>654</Y>
