@@ -19,8 +19,9 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
   COM4   TEENSY A  -  TeensyA_FirmataDAQ    Teensy 4.1   serial ...   <- use this port in Bonsai
   ```
 
-  The **Abdelfattah Bonsai Box** (the reference box) on its lab laptop: Teensy A is **COM4**
-  (serial 16407120) and Teensy B is **COM3** (serial 16406180). The workflows are saved with COM4.
+  The **Abdelfattah Bonsai Box** (the reference box) on the lab PC (since 2026-12-09): Teensy A is
+  **COM3** (serial 16407120) and Teensy B is **COM4** (serial 16406180). The workflows are saved with
+  COM3. On the previous lab laptop the two were the other way round (Teensy A on COM4).
   Windows assigns COM numbers per PC, so on another computer or after moving USB ports, check with
   `Find-Teensys.bat` and change the CreateArduino node if needed.
 
@@ -145,8 +146,8 @@ The former ReVolt workflow did not record the rotary encoder (A5).
 
 ### Settings (same in all four workflows)
 
-- COM port: COM4 (CreateArduino node), which is Teensy A on the Abdelfattah Bonsai Box. Teensy B
-  (COM3 there) is not opened by Bonsai.
+- COM port: COM3 (CreateArduino node), which is Teensy A on the Abdelfattah Bonsai Box. Teensy B
+  (COM4 there) is not opened by Bonsai.
 - Recording duration: 30 min (Timer under Recording Duration). Everything stops when it fires.
 - Sync pulse: one 0.25 s pulse on the sync pin, sent 1 s after the frame counter channel has
   started recording (Sync Recording row: Analog Recording Started > Take > Delay; change the Delay
