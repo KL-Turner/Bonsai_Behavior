@@ -4,11 +4,10 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
 
 | Folder | What is in it |
 |---|---|
-| `Bonsai/` | The four workflows: `Pavlovian-Conditioning`, `Instrumental-Conditioning`, `Vibrissae-Stimulation`, `Optogenetic-Stimulation`, plus two rig copies of the vibrissae workflow: `Vibrissae-Stimulation-Kinetix22` and `Vibrissae-Stimulation-Leica` |
+| `Bonsai/` | The workflows, named by rig. Moore Bonsai Box: `Pavlovian-Conditioning-Bruker-PrairieView`, `Instrumental-Conditioning-Bruker-PrairieView`, `Vibrissae-Stimulation-Bruker-PrairieView`, `Optogenetic-Stimulation-Bruker-PrairieView`, and the same four ending in `-Andor-iXonUltra`. Abdelfattah Bonsai Box: `Vibrissae-Stimulation-Teledyne-Kinetix22`, `Vibrissae-Stimulation-Leica-Stellaris` |
 | `TeensyA_FirmataDAQ/` | Firmware for **Teensy A**, the behavior DAQ that Bonsai talks to |
 | `TeensyB_StimParams/` | Firmware for **Teensy B**: vibrissae piezo waveforms + opto LED and PMT shutter |
 | `Tools/` | `Find-Teensys.bat`: lists which COM port is which Teensy |
-| `Fallback/` | Older Teensy B sketches (`SWGBE`, `AlternatingFrameOpto_v2`), kept until `TeensyB_StimParams` is proven on the rig |
 
 ## Which Teensy is which
 
@@ -20,8 +19,14 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
   ```
 
   The **Abdelfattah Bonsai Box** (the reference box) on the lab PC (since 2026-12-09): Teensy A is
-  **COM3** (serial 16407120) and Teensy B is **COM4** (serial 16406180). The workflows are saved with
-  COM3. On the previous lab laptop the two were the other way round (Teensy A on COM4).
+  **COM3** (serial 16407120) and Teensy B is **COM4** (serial 16406180). All workflows except the
+  `-Bruker-PrairieView` and `-Andor-iXonUltra` ones are saved with COM3. On the previous lab laptop the two were the other way round (Teensy A on COM4).
+
+  The **Moore Bonsai Box** on its own PC (since 2026-12-15): Teensy A is **COM5** (serial 10329700)
+  and Teensy B is **COM19** (serial 16027300). The `-Bruker-PrairieView` and `-Andor-iXonUltra` workflows are saved with COM5. This box
+  is connected to Prairie View and the Andor iXon Ultra; the Abdelfattah Bonsai Box is connected to the
+  Teledyne Kinetix-22 and the Leica Stellaris.
+
   Windows assigns COM numbers per PC, so on another computer or after moving USB ports, check with
   `Find-Teensys.bat` and change the CreateArduino node if needed.
 
@@ -41,7 +46,7 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
 - Arduino IDE 2 + Teensy boards: File > Preferences > Additional boards manager URLs, add
   `https://www.pjrc.com/teensy/package_teensy_index.json`, then Boards Manager > install "Teensy".
 - Library Manager: "Adafruit MCP4728" (accept "install all" so Adafruit BusIO comes with it). Needed
-  for `TeensyB_StimParams` and `SWGBE`.
+  for `TeensyB_StimParams`.
 - Library Manager: "Firmata" (2.5.9 tested). Needed for `TeensyA_FirmataDAQ`; the Teensy package (1.62)
   does not include it. Servo, Wire and IntervalTimer come with the Teensy package.
 - Patch the Firmata library once per PC so it uses the Teensy 4.1 pin map. Open
@@ -105,8 +110,8 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
 This is the wiring of the **downstairs box**, which is the reference. Along the digital edge the wires
 run 26, 25, 24, (3.3V, empty), (12, empty), 11, 10, 9. Wire colours on the reference box: solenoid A dark green,
 solenoid B dark blue, capacitive sensor A light purple (pins 24 and 22), capacitive sensor B brown
-(pins 11 and 23). The upstairs box is wired differently and has to be changed to match; see
-"To do on the other boxes".
+(pins 11 and 23). The upstairs box (Moore Bonsai Box) uses the same pins since 2026-12-15, but its two lick
+wire colours are the other way round: sensor A brown, sensor B light purple.
 
 ## Firmware: TeensyA_FirmataDAQ (formerly StandardFirmata)
 
@@ -131,23 +136,25 @@ solenoid B dark blue, capacitive sensor A light purple (pins 24 and 22), capacit
 ## Bonsai workflow defaults
 
 There are two boxes. Upstairs: Prairie View (2P) and the Andor 1P camera. Downstairs: the Teledyne
-Kinetix-22 and the Leica FLIM scope. The four workflows are saved with the **Prairie View / Kinetix-22**
-pins. To run on the Andor or the Leica, change these two pins in the workflow:
+Kinetix-22 and the Leica FLIM scope. The `-Andor-iXonUltra` workflows and `Vibrissae-Stimulation-Leica-Stellaris` are saved with the
+**Andor / Leica** pins; all others have the **Prairie View / Kinetix-22** pins. These are the only two pins
+that differ between rigs:
 
 | Rig | Acquisition start (Sync Recording, both DigitalOutput nodes, and Outputs Low At End) | Frame counter (AnalogInput) |
 |---|---|---|
-| Prairie View / Kinetix-22 (default in all workflows) | 9 (Channel 5) | A1 (Channel 1) |
-| Andor / Leica | 10 (Channel 6) | A2 (Channel 2) |
+| Prairie View / Kinetix-22 (all other workflows) | 9 (Channel 5) | A1 (Channel 1) |
+| Andor / Leica (`-Andor-iXonUltra` and `-Leica-Stellaris`) | 10 (Channel 6) | A2 (Channel 2) |
 
 All other pins are the same on every rig: lick input 24, cue/piezo trigger 33, opto trigger 35,
 reward solenoid 26, failure solenoid 25, opto LED A0, solenoid A A3, solenoid B A4,
 rotary encoder A5, piezo trigger A6, capacitive sensor A8.
 The former ReVolt workflow did not record the rotary encoder (A5).
 
-### Settings (same in all four workflows)
+### Settings (same in all workflows, except the COM port)
 
 - COM port: COM3 (CreateArduino node), which is Teensy A on the Abdelfattah Bonsai Box. Teensy B
-  (COM4 there) is not opened by Bonsai.
+  (COM4 there) is not opened by Bonsai. On the Moore Bonsai Box, Teensy A is COM5
+  (saved in the `-Bruker-PrairieView` and `-Andor-iXonUltra` workflows) and Teensy B is COM19.
 - Recording duration: 30 min (Timer under Recording Duration). Everything stops when it fires.
 - Sync pulse: one 0.25 s pulse on the sync pin, sent 1 s after the frame counter channel has
   started recording (Sync Recording row: Analog Recording Started > Take > Delay; change the Delay
@@ -157,8 +164,8 @@ The former ReVolt workflow did not record the rotary encoder (A5).
   acquiring; the gaps between frames are too short to see at 1 kHz, so only the start and end
   edges are usable. Make the Bonsai recording a few seconds longer than the camera acquisition to
   capture the end edge as well.
-  Tested on the rig in `Vibrissae-Stimulation-Kinetix22` only (2026-12-09); the other five
-  workflows have the same change but have not been run with it yet.
+  Tested on the rig in `Vibrissae-Stimulation-Teledyne-Kinetix22` (2026-12-09) and all eight
+  Moore Bonsai Box workflows (2026-12-15); `-Leica-Stellaris` has not been run with it yet.
 - Output folder: `Documents\Temp Bonsai Data` of whoever is logged in (built from `%USERPROFILE%`).
   The folder is created if missing. Every file name gets a timestamp suffix.
 - Behavior camera: FlyCapture (Point Grey). Needs the FlyCapture2 SDK (x64) installed, with its
@@ -172,7 +179,7 @@ The former ReVolt workflow did not record the rotary encoder (A5).
   on under Embedded Image Info in FlyCap2 and saved to a camera memory channel; otherwise they hold
   pixel values.
 - One CSV per analog channel (rotary encoder, capacitive sensor, vibrissae piezo, reward solenoid,
-  frame counter, and `OptoLED-.csv` in Optogenetic-Stimulation): value and PC timestamp per sample.
+  frame counter, and `OptoLED-.csv` in the optogenetic workflow): value and PC timestamp per sample.
 
 ### Sampling
 
@@ -249,12 +256,17 @@ bounds of the array" on the highest analog pin (the piezo channel, A6), typicall
 after opening Bonsai; pressing Start again works. Cause: Bonsai.Arduino 2.9.0 sends the
 channel-enable commands for all channels at once, from separate threads, and they can collide.
 
-Fix, in all six workflows: the analog channels start one after another, highest pin first and the
+Fix, in all workflows: the analog channels start one after another, highest pin first and the
 frame counter last, each through a SubscribeWhen node that waits for the first sample of the
-channel before it. Tested on the rig in `Vibrissae-Stimulation-Kinetix22` only (2026-12-09); the
-other five have not been run with it yet. The lick input (DigitalInput, Pavlovian and
+channel before it. Tested on the rig in `Vibrissae-Stimulation-Teledyne-Kinetix22` (2026-12-09) and all
+eight Moore Bonsai Box workflows (2026-12-15); `-Leica-Stellaris` has not been run with it yet. The lick input (DigitalInput, Pavlovian and
 Instrumental) and the output pins are not part of the chain, so check every graph is moving at
 the start of a recording as before.
+
+Window layout (1920x1080, all workflows): behavior camera on the left, graphs stacked on the right in the same
+order everywhere: frame counter, rotary encoder (force sensor on the Abdelfattah box), lick sensor, piezo or
+opto LED, reward, failure. Bonsai finds a layout by name, so when renaming a workflow also rename its file in
+`.bonsai/Settings/`.
 
 When adding or removing nodes by editing a `.bonsai` file by hand, the node numbers in the matching
 `.bonsai/Settings/*.layout` file (visualizer windows) have to be renumbered too, or Bonsai offers to
@@ -274,8 +286,9 @@ delete the layout.
 33 DIGITAL INPUT - PIEZO A (piezo trigger; driven by Bonsai DIGITAL OUTPUT 33)
 34 DIGITAL INPUT - PIEZO B (piezo trigger; Bonsai DIGITAL OUTPUT 34, not used by any workflow yet)
 35 DIGITAL INPUT - OPTO LED (start-stim trigger; driven by Bonsai DIGITAL OUTPUT 35)
-36 DIGITAL OUTPUT - TRIGGER OPTO LED
-37 DIGITAL OUTPUT - PMT SHUTTER (Bruker High-Speed Shutter Control Box, "Uncaging" BNC)
+36 DIGITAL OUTPUT - TRIGGER OPTO LED - CHANNEL 9 (also wired to Teensy A pin 14 (A0) for recording)
+37 DIGITAL OUTPUT - PMT SHUTTER (Bruker High-Speed Shutter Control Box, "Uncaging" BNC) - CHANNEL 10
+                    (channel traced on the Moore Bonsai Box, 2026-12-15)
                     EMPIRICAL POLARITY: HIGH = CLOSED (PMTs protected), LOW = OPEN. The vendor
                     documentation states the opposite -- do not trust it; verified on the rig.
 ```
@@ -305,28 +318,28 @@ CHANNEL 8 - PIEZO B - DAC CHANNEL B - trigger pin 34 - physically wired, not cur
 - Trigger pin 34 (Piezo B) is physically wired. It is believed to go to Teensy A pin 21 (A7) for DAQ
   recording; not verified. No workflow sends a trigger on 34 or records A7.
 
-### To do on the other boxes
+### Moore Bonsai Box (upstairs): changes made to match this README
 
-The box documented here has had two cable swaps that the other boxes still need, so that every box
-matches this README:
+Done 2026-12-15. Tested with all four `-Bruker-PrairieView` and all four `-Andor-iXonUltra` workflows.
 
-- [ ] Swap Channel 1 and Channel 9 (frame counter and opto LED).
-- [ ] Swap Channel 7 and Channel 8 (Piezo A and Piezo B, the box cables after the piezo driver board).
+- [x] Swap Channel 1 and Channel 9 (frame counter and opto LED).
+- [x] Swap Channel 7 and Channel 8 (Piezo A and Piezo B, the box cables after the piezo driver board).
 
-The upstairs box (Prairie View / Andor) also has its Teensy A lick wires on different pins from the
-reference box. As found: brown on 12 and 22 (A8), light purple on 11 and 23 (A9), start wires on
-10 and 9, pin 24 empty. Until it is rewired, the current workflows will not detect licks on it
-(they read pin 24). Its start wires are already on pins 10 and 9, the same pins as the reference box.
-
-- [ ] Capacitive sensor A (light purple): state wire to pin 24, analog wire to pin 22 (A8).
-- [ ] Capacitive sensor B (brown): state wire to pin 11, analog wire to pin 23 (A9).
-- [ ] Start wires: confirm Channel 6 is on pin 10 and Channel 5 on pin 9; swap the two if reversed.
-- [ ] Check the sensor A / B connector labels match the wires afterwards.
+- [x] Capacitive sensor A (brown on this box): state wire moved from pin 12 to pin 24; analog wire stays on
+  pin 22 (A8).
+- [x] Capacitive sensor B (light purple on this box): already on pins 11 and 23 (A9), not moved.
+- [x] Start wires: Channel 6 is on pin 10 and Channel 5 on pin 9, not moved. The cables outside the box
+  changed: Prairie View start is now on Channel 5 (was 6) and Andor start on Channel 6 (was 5).
+- [x] Test the Andor: start on Channel 6, frame counter on Channel 2. Both work (2026-12-15). The Channel 2
+  line had a loose connection; if the frame counter graph turns wavy around 300-600 instead of square
+  0-1000 pulses, check the wire at Teensy A pin 16 and the back of the Channel 2 BNC.
 
 ## Firmware: TeensyB_StimParams (piezo + opto combined)
 
-**Not yet run on the rig.** Until it has been checked, the two sketches it combines are in
-`Fallback/`. It does both jobs, so Teensy B does not need re-uploading between experiments.
+Run on the Moore Bonsai Box on 2026-12-15: Piezo A, and continuous opto with the PMT shutter. **Not yet run:**
+Piezo B and the alternating-frame modes. The two sketches it
+combines (`SWGBE` and `AlternatingFrameOpto_v2`) were removed on 2026-12-15 and are in the git history.
+It does both jobs, so Teensy B does not need re-uploading between experiments.
 
 - Piezo A trigger on pin 33, Piezo B trigger on pin 34, opto trigger on pin 35. Each runs on its own;
   any of them can run in one trial.
@@ -367,28 +380,6 @@ reference box. As found: brown on 12 and 22 (A8), light purple on 11 and 23 (A9)
 - In alternating-frame mode, opto pulses stay inside the stim frame: a pulse that would not finish
   before the next frame is not started, and one still on when a frame starts is cut off.
 - Trigger and frame inputs use the internal pull-downs, so an unplugged cable cannot start a stimulus.
-
-## Fallback sketches (`Fallback/`)
-
-### SWGBE (piezo only)
-
-- Waveforms are set over serial with
-  `<channel,waveform,pulse ms,amplitude,inter-pulse-interval ms,repetitions,baseline ms>`:
-  channel 0-3; waveform 0 = whale, 1 = square, 2 = ramp up, 3 = ramp down, 4 = pyramid;
-  amplitude 0-4095.
-  - Usual setting: `<0,0,25,2048,25,10,0>` (2.5 V to the driver on a 5 V DAC supply)
-  - Do not go above 2457 on a 5 V DAC supply (3 V, the driver's input limit). SWGBE does NOT enforce
-    this; `<0,0,25,4048,25,10,0>` would put 4.9 V into the 3 V input.
-- Same DAC address scan, trigger handling and pull-down as `TeensyB_StimParams`.
-- The trigger no longer waits 50 ms, so waveforms start about 50 ms earlier relative to the trigger
-  than in recordings made with the original SWGBE.
-
-### AlternatingFrameOpto_v2 (opto only)
-
-- Same opto and shutter behavior as `TeensyB_StimParams`, except its continuous mode blocks while
-  the train runs.
-- Mode switches (alternating frames, alternating shutter, frame source) are at the top of the sketch.
-- The older AlternatingFrameOpto v1 (no shutter) was deleted; it is in the git history.
 
 ---
 

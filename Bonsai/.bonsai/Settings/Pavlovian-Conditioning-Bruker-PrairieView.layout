@@ -1,27 +1,27 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <VisualizerLayout Version="2.9.3">
-  <WindowSettings Index="35">
+  <WindowSettings Index="46">
     <Location>
-      <X>717</X>
-      <Y>87</Y>
+      <X>0</X>
+      <Y>80</Y>
     </Location>
     <Size>
-      <Width>464</Width>
-      <Height>406</Height>
+      <Width>1136</Width>
+      <Height>935</Height>
     </Size>
     <VisualizerTypeName>Bonsai.Vision.Design.IplImageVisualizer</VisualizerTypeName>
     <VisualizerSettings>
       <IplImageVisualizer />
     </VisualizerSettings>
   </WindowSettings>
-  <WindowSettings Index="53">
+  <WindowSettings Index="67">
     <Location>
-      <X>1174</X>
-      <Y>87</Y>
+      <X>1120</X>
+      <Y>265</Y>
     </Location>
     <Size>
-      <Width>416</Width>
-      <Height>279</Height>
+      <Width>800</Width>
+      <Height>194</Height>
     </Size>
     <VisualizerTypeName>Bonsai.Design.Visualizers.RollingGraphVisualizer</VisualizerTypeName>
     <VisualizerSettings>
@@ -33,14 +33,14 @@
       </RollingGraphVisualizer>
     </VisualizerSettings>
   </WindowSettings>
-  <WindowSettings Index="61">
+  <WindowSettings Index="75">
     <Location>
-      <X>1174</X>
-      <Y>363</Y>
+      <X>1120</X>
+      <Y>451</Y>
     </Location>
     <Size>
-      <Width>416</Width>
-      <Height>279</Height>
+      <Width>800</Width>
+      <Height>193</Height>
     </Size>
     <VisualizerTypeName>Bonsai.Design.Visualizers.RollingGraphVisualizer</VisualizerTypeName>
     <VisualizerSettings>
@@ -52,14 +52,52 @@
       </RollingGraphVisualizer>
     </VisualizerSettings>
   </WindowSettings>
-  <WindowSettings Index="72">
+  <WindowSettings Index="83">
     <Location>
-      <X>1174</X>
-      <Y>642</Y>
+      <X>1120</X>
+      <Y>636</Y>
     </Location>
     <Size>
-      <Width>416</Width>
-      <Height>279</Height>
+      <Width>800</Width>
+      <Height>194</Height>
+    </Size>
+    <VisualizerTypeName>Bonsai.Design.Visualizers.RollingGraphVisualizer</VisualizerTypeName>
+    <VisualizerSettings>
+      <RollingGraphVisualizer>
+        <Capacity>10000</Capacity>
+        <Min>0</Min>
+        <Max>1200</Max>
+        <AutoScale>false</AutoScale>
+      </RollingGraphVisualizer>
+    </VisualizerSettings>
+  </WindowSettings>
+  <WindowSettings Index="94">
+    <Location>
+      <X>1120</X>
+      <Y>822</Y>
+    </Location>
+    <Size>
+      <Width>800</Width>
+      <Height>193</Height>
+    </Size>
+    <VisualizerTypeName>Bonsai.Design.Visualizers.RollingGraphVisualizer</VisualizerTypeName>
+    <VisualizerSettings>
+      <RollingGraphVisualizer>
+        <Capacity>10000</Capacity>
+        <Min>0</Min>
+        <Max>1200</Max>
+        <AutoScale>false</AutoScale>
+      </RollingGraphVisualizer>
+    </VisualizerSettings>
+  </WindowSettings>
+  <WindowSettings Index="105">
+    <Location>
+      <X>1120</X>
+      <Y>80</Y>
+    </Location>
+    <Size>
+      <Width>800</Width>
+      <Height>193</Height>
     </Size>
     <VisualizerTypeName>Bonsai.Design.Visualizers.RollingGraphVisualizer</VisualizerTypeName>
     <VisualizerSettings>

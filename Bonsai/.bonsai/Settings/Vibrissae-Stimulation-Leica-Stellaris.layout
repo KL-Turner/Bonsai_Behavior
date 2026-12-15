@@ -1,13 +1,27 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <VisualizerLayout Version="2.9.3">
-  <WindowSettings Index="50">
+  <WindowSettings Index="35">
     <Location>
-      <X>1175</X>
-      <Y>125</Y>
+      <X>0</X>
+      <Y>80</Y>
     </Location>
     <Size>
-      <Width>416</Width>
-      <Height>279</Height>
+      <Width>1136</Width>
+      <Height>935</Height>
+    </Size>
+    <VisualizerTypeName>Bonsai.Vision.Design.IplImageVisualizer</VisualizerTypeName>
+    <VisualizerSettings>
+      <IplImageVisualizer />
+    </VisualizerSettings>
+  </WindowSettings>
+  <WindowSettings Index="53">
+    <Location>
+      <X>1120</X>
+      <Y>389</Y>
+    </Location>
+    <Size>
+      <Width>800</Width>
+      <Height>317</Height>
     </Size>
     <VisualizerTypeName>Bonsai.Design.Visualizers.RollingGraphVisualizer</VisualizerTypeName>
     <VisualizerSettings>
@@ -21,12 +35,12 @@
   </WindowSettings>
   <WindowSettings Index="61">
     <Location>
-      <X>1177</X>
-      <Y>402</Y>
+      <X>1120</X>
+      <Y>698</Y>
     </Location>
     <Size>
-      <Width>416</Width>
-      <Height>279</Height>
+      <Width>800</Width>
+      <Height>317</Height>
     </Size>
     <VisualizerTypeName>Bonsai.Design.Visualizers.RollingGraphVisualizer</VisualizerTypeName>
     <VisualizerSettings>
@@ -40,12 +54,12 @@
   </WindowSettings>
   <WindowSettings Index="72">
     <Location>
-      <X>1180</X>
-      <Y>679</Y>
+      <X>1120</X>
+      <Y>80</Y>
     </Location>
     <Size>
-      <Width>416</Width>
-      <Height>279</Height>
+      <Width>800</Width>
+      <Height>317</Height>
     </Size>
     <VisualizerTypeName>Bonsai.Design.Visualizers.RollingGraphVisualizer</VisualizerTypeName>
     <VisualizerSettings>
