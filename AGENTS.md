@@ -63,6 +63,7 @@ Other machines known to hold, or to have held, this repository:
 
 - Moore Bonsai Box PC (upstairs; Prairie View and Andor): state not recorded. (source: README.md and commit bea36c1) [cited]
 - Lab PC for the Abdelfattah Bonsai Box (downstairs; Kinetix-22 and Leica), in use since 2026-12-09: state not recorded. (source: README.md and commit 60e572f) [cited]
+- PC for the Turner Bonsai Box: details not recorded. The box is in use but not fully updated yet. (Kevin, 2026-12-31) [stated]
 - Previous lab laptop: state not recorded. (source: README.md and commit 0399f2c) [cited]
 - "2P computer" named in commit 26e20eb, possibly the same PC as the Moore box: state not recorded. [unverified]
 
