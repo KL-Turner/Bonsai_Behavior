@@ -55,7 +55,7 @@ This machine, checked 2026-12-31:
 - FlyCapture2 SDK 2.13.61 x64, with bin64 on PATH. (source: installed programs and PATH) [cited]
 - Arduino IDE 2.3.11, bundled arduino-cli 1.6.0, Teensy core teensy:avr 1.62.0. (source: arduino-cli) [cited]
 - Libraries: Adafruit MCP4728 1.0.10 and Adafruit BusIO 1.17.4 in %USERPROFILE%\Documents\Arduino\libraries; Firmata 2.5.9 in %LOCALAPPDATA%\Arduino15\libraries. (source: library.properties files) [cited]
-- The Firmata Boards.h patch from README.md is NOT applied here, so TeensyA_FirmataDAQ stops with its own build error until it is. The file to patch here is under %LOCALAPPDATA%\Arduino15\libraries, not the path README.md gives. (source: compile test) [cited]
+- The Firmata Boards.h patch from README.md is NOT applied here, so TeensyA_FirmataDAQ stops with its own build error until it is. The file to patch here is under %LOCALAPPDATA%\Arduino15\libraries (README.md gives both possible places). (source: compile test) [cited]
 - Windows "Documents" is redirected to OneDrive, but the workflows write to %USERPROFILE%\Documents\Temp Bonsai Data, which is not the OneDrive folder. (source: Windows folder setting and the workflow Format nodes) [cited]
 - Differences from a clean clone: only ignored files, .claude/settings.local.json and four .editor files with pre-rename workflow names. (source: git status and file listing) [cited]
 
@@ -75,7 +75,7 @@ On a rig:
 - Open the workflow for the rig from Bonsai/, press Start, and check that every graph is moving. (source: README.md, Known issue) [cited]
 - The recording ends by itself but Bonsai keeps showing "running"; press Stop afterwards, then close without saving. (source: README.md, Trial logic) [cited]
 - Do not press Stop during a reward pulse: nothing then closes the valve. (source: README.md, Trial logic) [cited]
-- Recording length is 30 min in the eight Moore box workflows and 5 min in Kinetix22 and Leica. README.md says 30 min for all of them, which is wrong for those two. (source: Recording Duration timers in the .bonsai files) [cited]
+- Recording length is 30 min in the eight Moore box workflows and 5 min in Kinetix22 and Leica. (source: Recording Duration timers in the .bonsai files) [cited]
 - Files are written to %USERPROFILE%\Documents\Temp Bonsai Data. (source: README.md) [cited]
 - To set up a new PC, follow "Arduino setup on a new PC" and "Bonsai setup on a new PC" in README.md. Do not use "Update All" in Bonsai. (source: README.md) [cited]
 

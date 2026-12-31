@@ -14,8 +14,8 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
 - Double-click `Tools/Find-Teensys.bat`. It lists every Teensy with its COM port and identity:
 
   ```
-  COM3   TEENSY B  -  TeensyB_StimParams    Teensy 4.1   serial ...
-  COM4   TEENSY A  -  TeensyA_FirmataDAQ    Teensy 4.1   serial ...   <- use this port in Bonsai
+  COM3   TEENSY A  -  TeensyA_FirmataDAQ    Teensy 4.1   serial ...   <- use this port in Bonsai
+  COM4   TEENSY B  -  TeensyB_StimParams    Teensy 4.1   serial ...
   ```
 
   The **Abdelfattah Bonsai Box** (the reference box) on the lab PC (since 2026-12-09): Teensy A is
@@ -51,7 +51,8 @@ Bonsai workflows and Teensy firmware for the behavior rig (2P / 1P imaging).
   does not include it. Servo, Wire and IntervalTimer come with the Teensy package.
 - Patch the Firmata library once per PC so it uses the Teensy 4.1 pin map. Open
   `Documents\Arduino\libraries\Firmata\Boards.h`, find the line `#elif defined(__IMXRT1062__)` under
-  "Teensy 4.0 and Teensy 4.1", and add these three lines directly below it:
+  "Teensy 4.0 and Teensy 4.1", and add these three lines directly below it (if the Firmata folder is not
+  there, look in `%LOCALAPPDATA%\Arduino15\libraries\Firmata`; on some PCs it is installed there):
 
   ```
   #if !defined(TEENSY40) && !defined(TEENSY41) && defined(ARDUINO_TEENSY41)
@@ -150,12 +151,14 @@ reward solenoid 26, failure solenoid 25, opto LED A0, solenoid A A3, solenoid B 
 rotary encoder A5, piezo trigger A6, capacitive sensor A8.
 The former ReVolt workflow did not record the rotary encoder (A5).
 
-### Settings (same in all workflows, except the COM port)
+### Settings (same in all workflows, except the COM port and recording duration)
 
 - COM port: COM3 (CreateArduino node), which is Teensy A on the Abdelfattah Bonsai Box. Teensy B
   (COM4 there) is not opened by Bonsai. On the Moore Bonsai Box, Teensy A is COM5
   (saved in the `-Bruker-PrairieView` and `-Andor-iXonUltra` workflows) and Teensy B is COM19.
-- Recording duration: 30 min (Timer under Recording Duration). Everything stops when it fires.
+- Recording duration: 30 min in the `-Bruker-PrairieView` and `-Andor-iXonUltra` workflows, 5 min in
+  `-Teledyne-Kinetix22` and `-Leica-Stellaris` (Timer under Recording Duration). Everything stops when it
+  fires.
 - Sync pulse: one 0.25 s pulse on the sync pin, sent 1 s after the frame counter channel has
   started recording (Sync Recording row: Analog Recording Started > Take > Delay; change the Delay
   to change the 1 s). The scope or camera start therefore shows up in `FrameCounter-.csv` about
