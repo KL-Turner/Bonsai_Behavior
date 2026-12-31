@@ -1,2 +1,4 @@
 # Bonsai per-machine editor state (window docking); layouts (*.layout) are tracked
 *.editor
+# Notes waiting to be filed in Google Drive when it cannot be reached; may hold unpublished material
+TO-FILE-IN-DRIVE.md
