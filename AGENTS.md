@@ -5,7 +5,7 @@ authoritative for different things.
 
 - This repository is authoritative for the code: what it does, how to run it, and decisions about
   the code itself. Read AGENTS.md first, then README.md.
-- Google Drive > Code > "Code - Bonsai_Behavior.md" is authoritative for the project's history: why it
+- Google Drive > Code > "Code - Bonsai-Behavior.md" is authoritative for the project's history: why it
   exists, the decisions behind it, dead ends, and anything learned in a conversation rather than in
   the code. Plain Markdown so any model can read it.
 
@@ -21,7 +21,7 @@ Anything learned here that will matter next time goes in a file, not in your own
 about the code go in AGENTS.md. Everything else goes in the Drive file above.
 
 Nothing durable is kept in an agent's local memory or session notes. Code decisions go in AGENTS.md.
-History, findings and anything unpublished go in "Code - Bonsai_Behavior.md" on Google Drive. Style rules
+History, findings and anything unpublished go in "Code - Bonsai-Behavior.md" on Google Drive. Style rules
 are in "Orchestrator - Project standard.md" at the top level of Google Drive; name it, do not copy it.
 
 This repository is public, so nothing waits here for filing. If you cannot reach Drive, write it to a
